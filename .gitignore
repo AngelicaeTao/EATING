@@ -1,0 +1,9 @@
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 工具生成 / 临时产物
+.screenshots/
+.trae-html-share-packages/
+*.log

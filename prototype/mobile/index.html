@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e7d9bc">
+<title>通大干饭图鉴 · 手机端</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body class="phone-body">
+<div class="phone" id="phone">
+
+  <!-- ================= 顶栏 ================= -->
+  <header class="m-header">
+    <div class="m-brand">
+      <span class="m-mark hand">图鉴</span>
+      <div class="m-brand-text">
+        <h1 class="hand">通大干饭图鉴</h1>
+        <p>南通大学 · 干饭手账</p>
+      </div>
+    </div>
+    <button class="m-draw" id="drawBtn" type="button" aria-label="今天吃啥抽签">
+      <span class="m-draw-star">✦</span>今天吃啥
+    </button>
+  </header>
+
+  <main class="m-main" id="mMain">
+
+    <!-- ================= 手账首页 ================= -->
+    <section class="view active" id="view-home">
+      <div class="week-strip" id="weekStrip"></div>
+
+      <div class="m-quote">
+        <span class="tape tc"></span>
+        <p class="hand">「今天也要好好吃饭。」</p>
+        <span class="m-quote-sign">—— 干饭宣言 · 第 114514 号</span>
+      </div>
+
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">我的手账</span></h2>
+        <span class="section-count" id="homeCount"></span>
+      </div>
+
+      <div class="m-filters no-scrollbar" id="homeFilters">
+        <button class="chip active" data-range="all" type="button">全部</button>
+        <button class="chip" data-range="week" type="button">本周</button>
+        <button class="chip" data-range="today" type="button">今天</button>
+      </div>
+
+      <div class="timeline" id="recordList"></div>
+      <p class="timeline-end hint">— 手账到底了，明天继续 —</p>
+    </section>
+
+    <!-- ================= 打卡 ================= -->
+    <section class="view" id="view-checkin">
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">记一餐</span></h2>
+        <span class="stamp">TODAY</span>
+      </div>
+      <p class="hint checkin-tip">选点位 → 选菜 → 打分，10 秒贴进手账。</p>
+
+      <form id="checkinForm" autocomplete="off">
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">01</span>在哪吃的</label>
+          <div class="chip-wrap" id="canteenChips"></div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">02</span>吃了什么</label>
+          <div class="chip-wrap" id="dishChips"><span class="hint">先选一个点位</span></div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">03</span>花了多少</label>
+          <div class="price-row">
+            <button class="price-btn" id="priceMinus" type="button" aria-label="减一元">−</button>
+            <div class="price-input-wrap">
+              <span class="price-unit">¥</span>
+              <input id="priceInput" type="number" min="0" max="99" step="1" value="0" inputmode="numeric">
+            </div>
+            <button class="price-btn" id="pricePlus" type="button" aria-label="加一元">+</button>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">04</span>好吃吗</label>
+          <div class="star-row" id="starRow">
+            <button type="button" data-star="1" aria-label="1 星">★</button>
+            <button type="button" data-star="2" aria-label="2 星">★</button>
+            <button type="button" data-star="3" aria-label="3 星">★</button>
+            <button type="button" data-star="4" aria-label="4 星">★</button>
+            <button type="button" data-star="5" aria-label="5 星">★</button>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">05</span>排了多久</label>
+          <div class="chip-wrap" id="queueChips">
+            <button class="chip active" data-queue="0" type="button">不用排</button>
+            <button class="chip" data-queue="5" type="button">5 分钟</button>
+            <button class="chip" data-queue="10" type="button">10 分钟</button>
+            <button class="chip" data-queue="20" type="button">20 分钟+</button>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">06</span>留句话</label>
+          <textarea id="noteInput" class="note-input" maxlength="40" placeholder="这一口值不值得？"></textarea>
+          <div class="chip-wrap mt-8" id="noteTags">
+            <button class="chip" type="button" data-tag="排队王">排队王</button>
+            <button class="chip" type="button" data-tag="隐藏菜单">隐藏菜单</button>
+            <button class="chip" type="button" data-tag="性价比高">性价比高</button>
+            <button class="chip" type="button" data-tag="下次还来">下次还来</button>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">07</span>贴张照片</label>
+          <div class="art-options" id="artOptions"></div>
+        </div>
+
+        <button class="btn btn-primary btn-block submit-btn" id="submitBtn" type="submit">贴进我的手账</button>
+        <p class="hint center mt-8">提交后会自动保存，刷新不会丢</p>
+      </form>
+    </section>
+
+    <!-- ================= 数据 ================= -->
+    <section class="view" id="view-data">
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">本周战报</span></h2>
+        <span class="stamp">DATA</span>
+      </div>
+
+      <div class="m-kpi" id="mKpi"></div>
+
+      <div class="paper-panel m-panel">
+        <h3 class="panel-title">近 7 天花费</h3>
+        <p class="panel-sub">单位：元 · 手绘统计</p>
+        <div class="chart" id="mTrend"></div>
+      </div>
+
+      <div class="paper-panel m-panel">
+        <h3 class="panel-title">口味雷达</h3>
+        <p class="panel-sub">按本周菜品标签估算</p>
+        <div class="chart" id="mRadar"></div>
+      </div>
+
+      <div class="paper-panel m-panel">
+        <h3 class="panel-title">食堂性价比榜</h3>
+        <p class="panel-sub">评分 × 均价，手打分数</p>
+        <div id="mRank"></div>
+      </div>
+
+      <div class="paper-panel m-panel">
+        <h3 class="panel-title">探店足迹</h3>
+        <p class="panel-sub">点亮全部点位才算毕业</p>
+        <div id="mCoverage"></div>
+      </div>
+    </section>
+
+    <!-- ================= 广场 ================= -->
+    <section class="view" id="view-square">
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">干饭广场</span></h2>
+        <span class="section-count" id="squareCount"></span>
+      </div>
+      <div class="m-filters no-scrollbar" id="sqFilters"></div>
+      <div class="post-list" id="postList"></div>
+    </section>
+
+  </main>
+
+  <!-- ================= 底部导航 ================= -->
+  <nav class="m-tabs" id="mTabs" aria-label="主导航">
+    <button class="m-tab active" data-tab="home" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 4v16M12 8h4M12 11h4"/></svg>
+      <span>手账</span>
+    </button>
+    <button class="m-tab" data-tab="checkin" type="button">
+      <span class="tab-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <span>打卡</span>
+    </button>
+    <button class="m-tab" data-tab="data" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>数据</span>
+    </button>
+    <button class="m-tab" data-tab="square" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+      <span>广场</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ================= 抽签浮层 ================= -->
+<div class="overlay" id="drawOverlay" aria-hidden="true">
+  <div class="draw-card" role="dialog" aria-label="今天吃啥">
+    <span class="tape tl"></span>
+    <span class="tape tr"></span>
+    <p class="draw-eyebrow">LUNCH ROULETTE</p>
+    <h3 class="hand draw-title">今天吃啥</h3>
+    <div class="slot" id="slotBox">
+      <div class="slot-art" id="slotArt"></div>
+      <span class="slot-name hand" id="slotName">麻辣香锅</span>
+      <span class="slot-sub" id="slotSub">一食堂</span>
+    </div>
+    <p class="hint" id="drawHint">命运正在滚动，三秒决定午饭。</p>
+    <div class="draw-actions">
+      <button class="btn btn-ghost" id="drawAgain" type="button">再抽一次</button>
+      <button class="btn btn-primary" id="drawGo" type="button" disabled>就吃这个</button>
+    </div>
+    <button class="draw-close" id="drawClose" type="button" aria-label="关闭">×</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/charts.js"></script>
+<script src="mobile.js"></script>
+</body>
+</html>
