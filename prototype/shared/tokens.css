@@ -181,6 +181,14 @@ svg {
   padding: 0 2px;
 }
 
+.stall-hl {
+  padding: 0 2px;
+  color: var(--accent);
+  font-weight: 700;
+  background-image: linear-gradient(180deg, transparent 58%, var(--marker) 58% 92%, transparent 92%);
+  white-space: nowrap;
+}
+
 .hand {
   font-family: var(--font-hand);
   font-weight: 400;
@@ -403,6 +411,13 @@ svg {
 .rank-name {
   font-family: var(--font-hand);
   font-size: 16px;
+}
+
+.rank-sub {
+  margin-right: auto;
+  font-size: 10px;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
 .rank-meta {

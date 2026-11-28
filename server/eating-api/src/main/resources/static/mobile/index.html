@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e7d9bc">
+<title>通大干饭图鉴 · 手机端</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="mobile.css?v=20261128d">
+</head>
+<body class="phone-body">
+<div class="phone" id="phone">
+
+  <!-- ================= 顶栏 ================= -->
+  <header class="m-header">
+    <div class="m-brand">
+      <span class="m-mark hand">图鉴</span>
+      <div class="m-brand-text">
+        <h1 class="hand">通大干饭图鉴</h1>
+        <p>南通大学 · 干饭手账</p>
+      </div>
+    </div>
+    <button class="m-draw" id="drawBtn" type="button" aria-label="今天吃啥抽签">
+      <span class="m-draw-star">✦</span>今天吃啥
+    </button>
+  </header>
+
+  <main class="m-main" id="mMain">
+
+    <!-- ================= 手账首页 ================= -->
+    <section class="view active" id="view-home">
+      <div class="guest-banner" id="guestBanner" hidden>
+        <div>
+          <strong>游客模式</strong>
+          <span>打卡会先存在本机，登录后自动补传。</span>
+        </div>
+        <button class="mini-btn" data-go="mine" type="button">去登录</button>
+      </div>
+
+      <div class="week-strip" id="weekStrip"></div>
+
+      <div class="m-quote">
+        <span class="tape tc"></span>
+        <p class="hand">「今天也要好好吃饭。」</p>
+        <span class="m-quote-sign">—— 干饭宣言 · 第 114514 号</span>
+      </div>
+
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">我的手账</span></h2>
+        <span class="section-count" id="homeCount"></span>
+      </div>
+
+      <div class="m-filters no-scrollbar" id="homeFilters">
+        <button class="chip active" data-range="all" type="button">全部</button>
+        <button class="chip" data-range="week" type="button">本周</button>
+        <button class="chip" data-range="today" type="button">今天</button>
+      </div>
+
+      <div class="timeline" id="recordList"></div>
+      <p class="timeline-end hint" id="homeEnd">— 手账到底了，明天继续 —</p>
+    </section>
+
+    <!-- ================= 广场 ================= -->
+    <section class="view" id="view-square">
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">干饭广场</span></h2>
+        <span class="section-count" id="squareCount"></span>
+      </div>
+      <div class="m-filters no-scrollbar" id="sqFilters">
+        <button class="chip active" data-filter="all" type="button">全部</button>
+        <button class="chip" data-filter="high" type="button">高分</button>
+        <button class="chip" data-filter="mine" type="button">我的帖子</button>
+      </div>
+      <p class="hint square-tip" id="squareTip">游客可以围观；登录后才能把打卡同步到广场。</p>
+      <div class="post-list" id="postList"></div>
+    </section>
+
+    <!-- ================= 打卡 ================= -->
+    <section class="view" id="view-checkin">
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">记一餐</span></h2>
+        <span class="stamp">TODAY</span>
+      </div>
+      <p class="hint checkin-tip" id="checkinTip">选食堂 → 选档口 → 写菜名 → 打分，10 秒贴进手账。</p>
+
+      <div class="catalog-empty" id="catalogEmpty" hidden>
+        <strong>还没有可打卡的菜品</strong>
+        <p>请管理员先在管理台导入食堂与菜品清单。</p>
+        <a class="btn btn-ghost btn-sm" href="../admin/index.html">打开管理台</a>
+      </div>
+
+      <form id="checkinForm" autocomplete="off">
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">01</span>在哪吃的</label>
+          <div class="chip-wrap" id="canteenChips"></div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">02</span>哪个档口</label>
+          <div class="chip-wrap" id="stallChips"></div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label" for="dishNameInput"><span class="field-no">03</span>吃了什么</label>
+          <div class="suggest-wrap">
+            <input id="dishNameInput" class="dish-name-input" type="text" maxlength="64" placeholder="写菜名，优先从本食堂图鉴里选" autocomplete="off">
+            <div class="dish-suggest" id="dishSuggest" hidden></div>
+          </div>
+          <p class="hint mt-8" id="dishMeta">没收录的菜也可以直接写，登录后会自动补进图鉴。</p>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label" for="priceInput"><span class="field-no">04</span>实付多少 <em class="optional">选填</em></label>
+          <div class="price-row">
+            <button class="price-btn" id="priceMinus" type="button" aria-label="减一元">−</button>
+            <div class="price-input-wrap">
+              <span class="price-unit">¥</span>
+              <input id="priceInput" type="number" min="0" max="999" step="0.5" placeholder="未记" inputmode="decimal">
+            </div>
+            <button class="price-btn" id="pricePlus" type="button" aria-label="加一元">+</button>
+          </div>
+          <p class="hint mt-8">留空表示这餐没记价格，不计入均价。</p>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">05</span>好吃吗</label>
+          <div class="star-row" id="starRow">
+            <button type="button" data-star="1" aria-label="1 星">★</button>
+            <button type="button" data-star="2" aria-label="2 星">★</button>
+            <button type="button" data-star="3" aria-label="3 星">★</button>
+            <button type="button" data-star="4" aria-label="4 星">★</button>
+            <button type="button" data-star="5" aria-label="5 星">★</button>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">06</span>实拍照片</label>
+          <div class="photo-picker" id="photoPicker" role="button" tabindex="0" aria-label="上传实拍照片">
+            <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <div class="photo-empty" id="photoEmpty">
+              <span class="photo-plus">+</span>
+              <strong>拍一张 / 从相册选</strong>
+              <span class="hint">JPG / PNG / WebP / GIF，5MB 以内</span>
+            </div>
+            <div class="photo-preview" id="photoPreview" hidden>
+              <img id="photoImg" alt="这一餐的实拍照片">
+              <button class="photo-remove" id="photoRemove" type="button" aria-label="移除照片">×</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-block sync-row">
+          <div>
+            <strong>同步到广场</strong>
+            <span id="syncHint">游客不可上广场，登录后可关闭</span>
+          </div>
+          <button class="switch" id="syncToggle" type="button" aria-pressed="false" disabled><i></i></button>
+        </div>
+
+        <details class="more-details" id="moreDetails">
+          <summary class="hand">更多细节（选填）</summary>
+          <div class="form-block">
+            <label class="field-label"><span class="field-no">07</span>排了多久</label>
+            <div class="chip-wrap" id="queueChips">
+              <button class="chip active" data-queue="" type="button">未记</button>
+              <button class="chip" data-queue="0" type="button">不用排</button>
+              <button class="chip" data-queue="5" type="button">5 分钟</button>
+              <button class="chip" data-queue="10" type="button">10 分钟</button>
+              <button class="chip" data-queue="20" type="button">20 分钟+</button>
+            </div>
+          </div>
+          <div class="form-block">
+            <label class="field-label"><span class="field-no">08</span>留句话</label>
+            <textarea id="noteInput" class="note-input" maxlength="200" placeholder="这一口值不值得？"></textarea>
+          </div>
+          <div class="form-block">
+            <label class="field-label"><span class="field-no">09</span>配张手绘</label>
+            <div class="art-options" id="artOptions"></div>
+          </div>
+        </details>
+
+        <button class="btn btn-primary btn-block submit-btn" id="submitBtn" type="submit">贴进我的手账</button>
+        <p class="hint center mt-8" id="submitHint">提交后先保存在本机，登录后自动同步。</p>
+      </form>
+    </section>
+
+    <!-- ================= 图鉴 ================= -->
+    <section class="view" id="view-collection">
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">干饭图鉴</span></h2>
+        <span class="stamp">COLLECT</span>
+      </div>
+
+      <div class="title-card" id="titleCard"></div>
+      <div class="m-kpi collection-kpi" id="collectionKpi"></div>
+
+      <div class="m-filters no-scrollbar" id="collectionFilters">
+        <button class="chip active" data-col="all" type="button">全部</button>
+        <button class="chip" data-col="stamped" type="button">已盖章</button>
+        <button class="chip" data-col="graduated" type="button">已毕业</button>
+        <button class="chip" data-col="empty" type="button">未盖章</button>
+      </div>
+
+      <div id="collectionList"></div>
+      <p class="hint center collection-note">点亮一个食堂任意一道菜即可盖章；点亮该食堂 80% 菜品才算毕业。</p>
+    </section>
+
+    <!-- ================= 我的 ================= -->
+    <section class="view" id="view-mine">
+      <div class="section-head">
+        <h2 class="hand"><span class="marker">我的</span></h2>
+        <span class="stamp">ME</span>
+      </div>
+      <div id="mineContent"></div>
+    </section>
+
+  </main>
+
+  <!-- ================= 底部导航 ================= -->
+  <nav class="m-tabs" id="mTabs" aria-label="主导航">
+    <button class="m-tab active" data-tab="home" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 4v16M12 8h4M12 11h4"/></svg>
+      <span>手账</span>
+    </button>
+    <button class="m-tab" data-tab="square" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+      <span>广场</span>
+    </button>
+    <button class="m-tab" data-tab="checkin" type="button">
+      <span class="tab-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <span>打卡</span>
+    </button>
+    <button class="m-tab" data-tab="collection" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/></svg>
+      <span>图鉴</span>
+    </button>
+    <button class="m-tab" data-tab="mine" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.3 3.1-5.4 7-5.4s7 2.1 7 5.4"/></svg>
+      <span>我的</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ================= 广场帖子详情 ================= -->
+<div class="overlay" id="postDetailOverlay" aria-hidden="true">
+  <div class="post-detail-card" role="dialog" aria-modal="true" aria-labelledby="postDetailTitle">
+    <span class="tape tl"></span>
+    <p class="post-detail-kicker" id="postDetailTitle">干饭广场 · 帖子详情</p>
+    <button class="post-detail-close" id="postDetailClose" type="button" aria-label="关闭帖子详情">×</button>
+    <div id="postDetailBody"></div>
+  </div>
+</div>
+
+<!-- ================= 抽签浮层 ================= -->
+<div class="overlay" id="drawOverlay" aria-hidden="true">
+  <div class="draw-card" role="dialog" aria-label="今天吃啥">
+    <span class="tape tl"></span>
+    <span class="tape tr"></span>
+    <p class="draw-eyebrow">LUNCH ROULETTE</p>
+    <h3 class="hand draw-title">今天吃啥</h3>
+    <div class="slot" id="slotBox">
+      <div class="slot-art" id="slotArt"></div>
+      <span class="slot-name hand" id="slotName">今天也要好好吃饭</span>
+      <span class="slot-sub" id="slotSub">先导入食堂清单</span>
+    </div>
+    <p class="hint" id="drawHint">命运正在滚动，三秒决定午饭。</p>
+    <div class="draw-actions">
+      <button class="btn btn-ghost" id="drawAgain" type="button">再抽一次</button>
+      <button class="btn btn-primary" id="drawGo" type="button" disabled>就去打卡</button>
+    </div>
+    <button class="draw-close" id="drawClose" type="button" aria-label="关闭">×</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="../shared/config.js?v=20261128b"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/charts.js"></script>
+<script src="../shared/app.js?v=20261128d"></script>
+<script src="mobile.js?v=20261128d"></script>
+</body>
+</html>

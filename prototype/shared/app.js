@@ -203,18 +203,20 @@
 
   /* ---------------- 映射 ---------------- */
   function mapCheckin(c) {
+    const dish = D.DISHES.filter(function (d) { return String(d.id) === String(c.dishId); })[0];
     return {
       id: 's' + c.id,
       remoteId: c.id,
       ts: c.createdAt,
       canteenId: String(c.canteenId),
+      stallName: (dish && dish.stall) || '',
       dishId: String(c.dishId),
       dishName: c.dishName,
       price: c.paidPrice == null ? null : Number(c.paidPrice),
       rating: c.rating,
       queue: c.queueMinutes == null ? null : c.queueMinutes,
       note: c.content || '',
-      photoUrl: c.photoUrl || '',
+      photoUrl: absoluteUrl(c.photoUrl),
       art: artFor(c.dishName),
       synced: !!c.syncedToPost,
       author: c.nickname || ''
@@ -224,17 +226,20 @@
   function mapPost(p) {
     const c = p.checkin || {};
     const nickname = c.nickname || '干饭人';
+    const dish = c.dishId != null ? D.DISHES.filter(function (d) { return String(d.id) === String(c.dishId); })[0] : null;
     return {
       id: 'p' + p.id,
       remoteId: p.id,
       author: nickname,
       avatar: nickname.slice(0, 1),
+      stallName: (dish && dish.stall) || '',
       dishId: c.dishId == null ? null : String(c.dishId),
       dishName: c.dishName || '一餐',
       rating: c.rating || 0,
       price: c.paidPrice == null ? null : Number(c.paidPrice),
+      queue: c.queueMinutes == null ? null : c.queueMinutes,
       note: c.content || '这一餐，值得记一笔。',
-      photoUrl: c.photoUrl || '',
+      photoUrl: absoluteUrl(c.photoUrl),
       canteenId: c.canteenId == null ? null : String(c.canteenId),
       canteenName: c.canteenName || '',
       time: D.fmtStamp(p.createdAt),
@@ -279,6 +284,29 @@
     posts = buildLocalPosts();
   }
 
+  function absoluteUrl(url) {
+    if (!url) return '';
+    return /^(https?:|data:|blob:)/.test(url) ? url : API_BASE + url;
+  }
+
+  async function uploadPhoto(file) {
+    const form = new FormData();
+    form.append('file', file);
+    const headers = {};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const response = await fetch(API_BASE + '/api/uploads/photos', {
+      method: 'POST',
+      headers: headers,
+      body: form
+    });
+    let payload = null;
+    try { payload = await response.json(); } catch (e) { payload = null; }
+    if (!response.ok || !payload || payload.code !== 0) {
+      throw new Error(payload && payload.message ? payload.message : '图片上传失败');
+    }
+    return absoluteUrl(payload.data && payload.data.url);
+  }
+
   /* ---------------- 打卡记录 ---------------- */
   function saveLocalRecords() {
     writeJSON(LOCAL_KEY, records.filter(function (r) {
@@ -295,11 +323,14 @@
       localId: rec.id,
       canteenId: rec.canteenId,
       canteenName: rec.canteenName || '',
+      stall: rec.stall || rec.stallName || '',
+      stallName: rec.stallName || '',
       dishName: rec.dishName,
       price: rec.price,
       rating: rec.rating,
       queue: rec.queue,
       note: rec.note,
+      photoUrl: rec.photoUrl || '',
       ts: rec.ts,
       art: rec.art,
       tags: rec.tags || []
@@ -365,12 +396,15 @@
       ts: now.toISOString(),
       canteenId: String(input.canteenId),
       canteenName: canteen ? canteen.name : '',
+      stall: input.stall || '',
+      stallName: input.stall || '',
       dishId: input.dishId ? String(input.dishId) : null,
       dishName: String(input.dishName || '').trim(),
       price: input.price == null || input.price === '' ? null : Number(input.price),
       rating: Number(input.rating) || 0,
       queue: input.queue == null || input.queue === '' ? null : Number(input.queue),
       note: String(input.note || '').trim(),
+      photoUrl: input.photoUrl || '',
       art: input.art || artFor(input.dishName),
       tags: deriveTags((input.flavor || '') + ' ' + (input.dishName || '')),
       synced: false,
@@ -381,6 +415,7 @@
       try {
         const dish = await resolveDish(rec);
         rec.tags = dish.tags || rec.tags;
+        rec.stallName = dish.stall || rec.stallName;
         const created = await api('/api/checkins', {
           method: 'POST',
           body: {
@@ -390,7 +425,7 @@
             queueMinutes: rec.queue,
             content: rec.note || null,
             tasteTags: (dish.tags || []).slice(0, 5),
-            photoUrl: null,
+            photoUrl: rec.photoUrl || null,
             syncPost: !!input.syncPost
           }
         });
@@ -413,6 +448,14 @@
     return { record: rec, queued: !!rec.queued };
   }
 
+  async function shareCheckin(record) {
+    if (!record || !record.remoteId) throw new Error('这条记录还在本机，登录后会自动补传');
+    await api('/api/checkins/' + record.remoteId + '/post', { method: 'POST' });
+    await loadRecords();
+    await loadPosts();
+    return true;
+  }
+
   async function flushPending() {
     if (!online || !user || !pending.length) return 0;
     let synced = 0;
@@ -429,7 +472,8 @@
         const dish = await resolveDish({
           canteenId: canteen.id,
           dishName: item.dishName,
-          price: item.price
+          price: item.price,
+          stall: item.stall || ''
         });
         await api('/api/checkins', {
           method: 'POST',
@@ -440,7 +484,7 @@
             queueMinutes: item.queue,
             content: item.note || null,
             tasteTags: (dish.tags || item.tags || []).slice(0, 5),
-            photoUrl: null,
+            photoUrl: item.photoUrl || null,
             syncPost: false
           }
         });
@@ -632,6 +676,7 @@
         ts: date.toISOString(),
         canteenId: canteen.id,
         canteenName: canteen.name,
+        stallName: dish.canteenId === canteen.id ? (dish.stall || '') : '',
         dishId: dish.canteenId === canteen.id ? dish.id : null,
         dishName: dish.name,
         price: dish.price,
@@ -708,6 +753,8 @@
     records: function () { return records; },
     loadRecords: loadRecords,
     addCheckin: addCheckin,
+    uploadPhoto: uploadPhoto,
+    shareCheckin: shareCheckin,
     removeLocal: removeLocal,
     deleteCheckin: deleteCheckin,
     deleteMyPost: deleteMyPost,

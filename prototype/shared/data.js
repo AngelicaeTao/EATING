@@ -105,6 +105,37 @@
     { id: 'p12', author: '夜宵协会', avatar: '夜', dishId: 'd22', rating: 5, price: 12, note: '阿明生煎，底脆汁多，三食堂二楼夜宵首选。', likes: 156, comments: 22, time: '昨天', canteenId: 'c3' }
   ];
 
+  /* ---------------- 档口（字段与服务端 Dish.stall / Dish.floor 一致） ---------------- */
+  const DISH_STALL = {
+    d01: ['28号窗口', '一楼'], d02: ['生烫牛肉米线', '一楼'], d03: ['炊思源馄饨', '一楼'],
+    d04: ['重庆小面', '一楼'], d05: ['陈超凡麻辣烫', '二楼'], d06: ['大大大碗面', '一楼'],
+    d07: ['2号窗口', '一楼'], d08: ['黄焖鸡米饭', '一楼'], d09: ['螺蛳粉档口', '二楼'],
+    d10: ['水果捞', '二楼'], d11: ['22号窗口', '一楼'], d12: ['烤盘饭', '二楼'],
+    d13: ['小笼包', '一楼'], d14: ['瓦香鸡', '一楼'], d15: ['9号窗口', '二楼'],
+    d16: ['鸡公煲', '二楼'], d17: ['地锅鸡', '二楼'], d18: ['香辣烤鱼', '二楼'],
+    d19: ['鸭血粉丝汤', '一楼'], d20: ['15号窗口', '一楼'], d21: ['猪肚鸡', '一楼'],
+    d22: ['阿明生煎', '二楼'], d23: ['石锅拌饭', '一楼'], d24: ['清真·靠左二窗口', '二楼'],
+    d25: ['肯德基', '一楼'], d26: ['喜茶', '一楼'], d27: ['红石榴餐厅', '二楼'],
+    d28: ['红石榴餐厅', '二楼'], d29: ['红石榴拉面窗口', '二楼'], d30: ['红石榴餐厅', '二楼'],
+    d31: ['启秀食堂档口', ''], d32: ['启秀食堂档口', ''], d33: ['启秀食堂档口', ''],
+    d34: ['启秀食堂档口', ''], d35: ['启东食堂档口', ''], d36: ['启东食堂档口', '']
+  };
+
+  DISHES.forEach(function (d) {
+    const meta = DISH_STALL[d.id];
+    if (meta) {
+      d.stall = meta[0];
+      d.floor = meta[1];
+    }
+  });
+
+  function stallOfRecord(r) {
+    if (!r) return '';
+    if (r.stallName) return r.stallName;
+    const d = dishOf(r.dishId);
+    return d && d.stall ? d.stall : '';
+  }
+
   const USER = { name: '小卢', avatar: '卢', title: '干饭一级选手', no: '114514' };
 
   /* ---------------- 工具 ---------------- */
@@ -343,7 +374,9 @@
   /* ---------------- 种子记录 ---------------- */
   function buildSeed() {
     const list = SEED_ROWS.map(function (row, i) {
-      const dish = dishOf(row[1]);
+      // 服务端目录的菜品 ID 与本地 mock 不同，找不到时按顺序取当前目录里的菜品
+      const dish = dishOf(row[1]) || DISHES[i % Math.max(1, DISHES.length)];
+      if (!dish) return null;
       const d = new Date();
       d.setDate(d.getDate() - row[0]);
       const hours = [12, 18, 20, 11];
@@ -352,6 +385,7 @@
         id: 'seed-' + i,
         ts: d.toISOString(),
         canteenId: dish.canteenId,
+        stallName: dish.stall || '',
         dishId: dish.id,
         dishName: dish.name,
         price: row[2],
@@ -360,7 +394,7 @@
         note: row[5],
         art: dish.art
       };
-    });
+    }).filter(Boolean);
     list.sort(function (a, b) {
       return new Date(b.ts) - new Date(a.ts);
     });
@@ -480,6 +514,7 @@
       avatar: USER.avatar,
       authorId: 'me',
       mine: true,
+      stallName: rec.stallName || (dish ? dish.stall : '') || '',
       dishId: rec.dishId || null,
       dishName: rec.dishName || (dish ? dish.name : '一餐'),
       art: rec.art || (dish ? dish.art : 'rice'),
@@ -593,26 +628,30 @@
       return { label: k, value: taste[k] / maxTaste };
     });
 
-    // 食堂榜（本周，样本不足时用全部）
+    // 档口榜（本周，样本不足时用全部）
     const rankBase = week.length >= 6 ? week : records;
     const groups = {};
     rankBase.forEach(function (r) {
-      if (!groups[r.canteenId]) groups[r.canteenId] = { canteenId: r.canteenId, n: 0, rating: 0, spend: 0 };
-      const g = groups[r.canteenId];
+      const stallName = stallOfRecord(r);
+      const key = stallName ? 'stall:' + r.canteenId + ':' + stallName : 'canteen:' + r.canteenId;
+      if (!groups[key]) groups[key] = { stallName: stallName, canteenId: r.canteenId, n: 0, rating: 0, spend: 0 };
+      const g = groups[key];
       g.n++;
       g.rating += r.rating;
       g.spend += Number(r.price) || 0;
     });
     let rank = Object.keys(groups).map(function (id) {
       const g = groups[id];
-      const c = canteenOf(id);
+      const c = canteenOf(g.canteenId);
       const avgRating = g.rating / g.n;
       const avgPrice = g.spend / g.n;
       const score = avgRating * 10 + Math.max(0, 20 - avgPrice);
       return {
-        canteenId: id,
-        name: c ? c.name : id,
-        short: c ? c.short : id,
+        canteenId: g.canteenId,
+        stallName: g.stallName || null,
+        name: g.stallName || (c ? c.name : id),
+        sub: g.stallName && c ? c.name : '',
+        short: g.stallName || (c ? c.short : id),
         n: g.n,
         avgRating: avgRating,
         avgPrice: avgPrice,
@@ -721,13 +760,15 @@
       { label: '油', value: 0.72, pct: 24 },
       { label: '清淡', value: 0.58, pct: 20 }
     ],
-    canteens: [
-      { name: '一食堂', checkins: 4260, rating: 4.6, price: 12 },
-      { name: '二食堂', checkins: 3980, rating: 4.5, price: 15 },
-      { name: '三食堂', checkins: 3120, rating: 4.7, price: 16 },
-      { name: '红石榴餐厅', checkins: 1680, rating: 4.8, price: 20 },
-      { name: '启秀食堂', checkins: 960, rating: 4.4, price: 14 },
-      { name: '启东食堂', checkins: 640, rating: 4.2, price: 12 }
+    stalls: [
+      { name: '陈超凡麻辣烫', canteen: '一食堂', checkins: 1860, rating: 4.6, price: 15 },
+      { name: '瓦香鸡', canteen: '二食堂', checkins: 1720, rating: 4.5, price: 15 },
+      { name: '生烫牛肉米线', canteen: '一食堂', checkins: 1540, rating: 4.7, price: 15 },
+      { name: '红石榴餐厅', canteen: '二食堂二楼', checkins: 1310, rating: 4.8, price: 20 },
+      { name: '猪肚鸡', canteen: '三食堂', checkins: 1180, rating: 4.6, price: 18 },
+      { name: '地锅鸡', canteen: '二食堂', checkins: 960, rating: 4.5, price: 22 },
+      { name: '喜茶', canteen: '三食堂', checkins: 890, rating: 4.4, price: 22 },
+      { name: '鸭血粉丝汤', canteen: '二食堂', checkins: 760, rating: 4.3, price: 12 }
     ],
     heat: {
       days: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
@@ -756,7 +797,7 @@
   };
 
   function schoolRankRows() {
-    const rows = SCHOOL_STATS.canteens.slice();
+    const rows = SCHOOL_STATS.stalls.slice();
     let max = 1;
     rows.forEach(function (r) {
       if (r.checkins > max) max = r.checkins;
@@ -768,6 +809,7 @@
       .map(function (r) {
         return {
           name: r.name,
+          sub: r.canteen,
           short: r.name,
           n: r.checkins,
           avgRating: r.rating,
@@ -817,6 +859,7 @@
     foodArt: foodArt,
     canteenOf: canteenOf,
     dishOf: dishOf,
+    stallOfRecord: stallOfRecord,
     fmtStamp: fmtStamp,
     starsHTML: starsHTML,
     dayKey: dayKey,

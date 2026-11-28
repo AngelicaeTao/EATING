@@ -37,6 +37,7 @@
     view: 'dashboard',
     dataTab: 'trend',
     userSection: 'profile',
+    authMode: 'login',
     filter: 'all',
     liked: {},
     modalPost: null
@@ -45,7 +46,7 @@
   const DATA_TABS = [
     { id: 'trend', title: '全校打卡趋势', tag: '近 7 天 · 打卡人次' },
     { id: 'taste', title: '全校口味偏好', tag: '本周 · 标签占比' },
-    { id: 'rank', title: '食堂人气榜', tag: '本周 · 打卡人次' },
+    { id: 'rank', title: '档口人气榜', tag: '本周 · 打卡人次' },
     { id: 'heat', title: '饭点热力', tag: '按周平均 · 打卡人次' }
   ];
 
@@ -167,6 +168,7 @@
 
   function postCardHTML(p) {
     const dish = D.dishOf(p.dishId);
+    const stall = p.stallName || (dish && dish.stall) || '';
     const art = p.art || (dish ? dish.art : 'rice');
     const mine = D.PostStore.isMine(p);
     const tagText = dish ? '#' + dish.tags.join(' #') : (p.dishName ? '#' + p.dishName : '');
@@ -175,7 +177,7 @@
         '<div class="post-top">' +
           '<span class="avatar">' + p.avatar + '</span>' +
           '<div><div class="post-author">' + p.author + '</div>' +
-          '<div class="post-time">' + canteenName(p.canteenId) + ' · ' + p.time + '</div></div>' +
+          '<div class="post-time">' + (stall ? '<span class="stall-hl">' + esc(stall) + '</span> · ' : '') + canteenName(p.canteenId) + ' · ' + p.time + '</div></div>' +
           '<span class="post-time">' + D.starsHTML(p.rating) + '</span>' +
         '</div>' +
         '<div class="post-art">' + D.foodArt(art) + '</div>' +
@@ -199,7 +201,7 @@
     $('circleCount').textContent = list.length + ' 条帖子 · ' + Object.keys(authors).length + ' 位干饭人';
     if (!list.length) {
       const empty = state.filter === 'mine'
-        ? '你还没有上墙的帖子，去手机端手账里点「上广场」。'
+        ? '你还没有上墙的帖子，打卡时打开「同步到广场」就会出现在这里。'
         : '这个点位还没有帖子，等你来开张。';
       $('postGrid').innerHTML = '<div class="paper-panel" style="grid-column:1/-1;text-align:center;padding:28px;"><p class="hint">' + empty + '</p></div>';
       return;
@@ -248,6 +250,7 @@
     if (!post) return;
     state.modalPost = id;
     const dish = D.dishOf(post.dishId);
+    const stall = post.stallName || (dish && dish.stall) || '';
     const mine = D.PostStore.isMine(post);
     const picked = [];
     for (let i = 0; i < 3; i++) {
@@ -272,11 +275,12 @@
         '<div class="modal-author">' +
           '<span class="avatar">' + post.avatar + '</span>' +
           '<div><div class="modal-author-name">' + post.author + '</div>' +
-          '<div class="modal-author-sub">' + canteenName(post.canteenId) + ' · ' + post.time + '</div></div>' +
+          '<div class="modal-author-sub">' + (stall ? '<span class="stall-hl">' + esc(stall) + '</span> · ' : '') + canteenName(post.canteenId) + ' · ' + post.time + '</div></div>' +
           '<span class="modal-stars">' + D.starsHTML(post.rating) + '</span>' +
         '</div>' +
         '<p class="modal-note">「' + esc(post.note) + '」</p>' +
         '<div class="modal-meta">' +
+          '<span>档口：' + esc(stall || '未分档口') + '</span>' +
           '<span>菜品：' + esc(post.dishName || (dish ? dish.name : '—')) + '</span>' +
           '<span>实付：' + (post.price == null ? '未记' : '¥' + post.price) + '</span>' +
           '<span>标签：' + esc(dish ? '#' + dish.tags.join(' #') : (post.dishName ? '#' + post.dishName : '—')) + '</span>' +
@@ -308,10 +312,10 @@
 
   function renderUserModal() {
     const loggedIn = !!(A && A.isLoggedIn());
-    const overview = loggedIn ? A.overview() : D.computeStats(D.Store.read());
+    const overview = A ? A.overview() : D.computeStats(D.Store.read());
     const u = loggedIn
       ? { name: A.user().nickname || A.user().username, avatar: (A.user().nickname || A.user().username || '干').slice(0, 1), title: overview.title.name, no: '' }
-      : D.USER;
+      : { name: '未登录', avatar: '登', title: '游客', no: '' };
     const s = overview;
     const set = D.Settings.get();
     const section = state.userSection;
@@ -321,12 +325,13 @@
         '<span class="avatar">' + u.avatar + '</span>' +
         '<div class="user-modal-id">' +
           '<h2>' + u.name + '</h2>' +
-          '<p>南通大学 · 计算机学院 · 2023 级</p>' +
+          '<p>' + (loggedIn ? '南通大学 · 云端干饭账号' : '游客模式 · 登录后同步手账') + '</p>' +
           '<span class="user-modal-tag">' + u.title + '</span>' +
         '</div>' +
       '</div>' +
       '<div class="user-tabs">' +
-        '<button class="user-tab' + (section === 'profile' ? ' active' : '') + '" type="button" data-user-tab="profile">个人信息</button>' +
+        '<button class="user-tab' + (section === 'profile' ? ' active' : '') + '" type="button" data-user-tab="profile">' +
+          (loggedIn ? '个人信息' : '登录 / 注册') + '</button>' +
         '<button class="user-tab' + (section === 'settings' ? ' active' : '') + '" type="button" data-user-tab="settings">设置</button>' +
       '</div>';
 
@@ -337,8 +342,26 @@
         userSettingRow('openCheckin', '公开我的打卡', '让饭搭子看到你在哪吃', set.openCheckin) +
         '<div class="user-actions">' +
           '<button class="btn btn-ghost user-danger" type="button" data-user-action="reset">清除本地示例数据</button>' +
+          (loggedIn ? '<button class="btn btn-ghost" type="button" data-user-action="logout">退出登录</button>' : '') +
         '</div>' +
         '<p class="user-modal-note">设置会保存在本机，手机端与电脑端共用。</p>';
+    } else if (!loggedIn) {
+      const register = state.authMode === 'register';
+      body =
+        '<div class="user-auth">' +
+          '<div class="user-tabs user-auth-tabs">' +
+            '<button class="user-tab' + (register ? '' : ' active') + '" type="button" data-auth-mode="login">登录</button>' +
+            '<button class="user-tab' + (register ? ' active' : '') + '" type="button" data-auth-mode="register">注册</button>' +
+          '</div>' +
+          '<form id="deskAuthForm" class="user-auth-form" data-mode="' + (register ? 'register' : 'login') + '">' +
+            '<label>用户名<input id="deskAuthUser" type="text" maxlength="32" placeholder="3-32 位字母、数字或下划线" autocomplete="username"></label>' +
+            '<label>密码<input id="deskAuthPass" type="password" maxlength="64" placeholder="至少 6 位" autocomplete="current-password"></label>' +
+            (register ? '<label>昵称<input id="deskAuthNick" type="text" maxlength="32" placeholder="显示在广场上的名字"></label>' : '') +
+            '<button class="btn btn-primary btn-block" type="submit">' + (register ? '注册并登录' : '登录') + '</button>' +
+            '<p class="user-auth-error" id="deskAuthError"></p>' +
+          '</form>' +
+          '<p class="user-modal-note">账号与手机端通用；游客也可以先看全校数据，登录后这里会显示你的本周手账。</p>' +
+        '</div>';
     } else {
       body =
         '<div class="user-stats">' +
@@ -348,17 +371,68 @@
         '</div>' +
         '<div class="user-info-list">' +
           '<div class="user-info-row"><span>昵称</span><span>' + u.name + '</span></div>' +
-          '<div class="user-info-row"><span>' + (loggedIn ? '账号' : '学号') + '</span><span>' +
-            (loggedIn ? A.user().username : '2023' + u.no) + '</span></div>' +
-          '<div class="user-info-row"><span>' + (loggedIn ? '账号来源' : '学院') + '</span><span>' +
-            (loggedIn ? '云端账号 · 与服务端同步' : '计算机学院 · 2023 级') + '</span></div>' +
-          '<div class="user-info-row"><span>常驻点位</span><span>一食堂</span></div>' +
+          '<div class="user-info-row"><span>账号</span><span>' + A.user().username + '</span></div>' +
+          '<div class="user-info-row"><span>账号来源</span><span>云端账号 · 与服务端同步</span></div>' +
+          '<div class="user-info-row"><span>已盖章食堂</span><span>' + s.stamped + ' / ' + s.canteenTotal + ' 个</span></div>' +
           '<div class="user-info-row"><span>探店足迹</span><span>' + s.visitedIds.length + ' / ' + s.totalPoints + ' 个点位</span></div>' +
         '</div>' +
-        '<p class="user-modal-note">' + (loggedIn ? '当前账号已连接服务端，数据来自云端手账。' : '当前为演示账号，登录体系后续接入服务端。') + '</p>';
+        '<div class="user-actions"><button class="btn btn-ghost" type="button" data-user-action="logout">退出登录</button></div>' +
+        '<p class="user-modal-note">当前账号已连接服务端，数据来自云端手账。</p>';
     }
 
     $('userBody').innerHTML = head + body;
+  }
+
+  function renderUserChip() {
+    const chip = $('userChip');
+    if (!chip) return;
+    const avatar = chip.querySelector('.avatar');
+    const name = chip.querySelector('.user-meta strong');
+    const sub = chip.querySelector('.user-meta span:not(.hand)');
+    if (A && A.isLoggedIn()) {
+      const user = A.user();
+      const nickname = user.nickname || user.username;
+      if (avatar) avatar.textContent = nickname.slice(0, 1);
+      if (name) name.textContent = nickname;
+      if (sub) sub.textContent = A.overview().title.name;
+    } else {
+      if (avatar) avatar.textContent = '登';
+      if (name) name.textContent = '登录';
+      if (sub) sub.textContent = '游客 · 点击登录';
+    }
+  }
+
+  async function submitDeskAuth(form) {
+    const mode = form.dataset.mode;
+    const username = $('deskAuthUser').value.trim();
+    const password = $('deskAuthPass').value;
+    const nicknameInput = $('deskAuthNick');
+    const error = $('deskAuthError');
+    error.textContent = '';
+    if (!username || !password) {
+      error.textContent = '请填写用户名和密码';
+      return;
+    }
+    try {
+      if (mode === 'register') {
+        await A.register(username, password, nicknameInput ? nicknameInput.value.trim() : '');
+      } else {
+        await A.login(username, password);
+      }
+      const user = A.user();
+      const nickname = user.nickname || user.username;
+      D.USER.name = nickname;
+      D.USER.avatar = nickname.slice(0, 1);
+      D.USER.title = A.overview().title.name;
+      serverPosts = A.posts().map(toDesktopPost);
+      renderUserChip();
+      renderDashboard();
+      renderCircle();
+      renderUserModal();
+      toast(mode === 'register' ? '注册成功，已登录' : '登录成功');
+    } catch (e) {
+      error.textContent = e.message;
+    }
   }
 
   function openUser(section) {
@@ -465,6 +539,12 @@
     });
 
     $('userBody').addEventListener('click', function (e) {
+      const authModeBtn = e.target.closest('[data-auth-mode]');
+      if (authModeBtn) {
+        state.authMode = authModeBtn.getAttribute('data-auth-mode');
+        renderUserModal();
+        return;
+      }
       const tab = e.target.closest('[data-user-tab]');
       if (tab) {
         state.userSection = tab.getAttribute('data-user-tab');
@@ -483,18 +563,35 @@
         return;
       }
       const actionBtn = e.target.closest('[data-user-action]');
-      if (actionBtn && actionBtn.getAttribute('data-user-action') === 'reset') {
-        if (serverMode && A) {
+      if (!actionBtn) return;
+      const action = actionBtn.getAttribute('data-user-action');
+      if (action === 'logout') {
+        A.logout();
+        serverPosts = A.posts().map(toDesktopPost);
+        renderUserChip();
+        renderDashboard();
+        renderCircle();
+        closeUser();
+        toast('已退出登录');
+        return;
+      }
+      if (action === 'reset') {
+        if (A) {
           A.clearLocal();
-          renderDashboard();
-          renderCircle();
-          renderUserModal();
-          toast('本机手账已清除');
         } else {
           D.Store.reset();
-          renderUserModal();
-          toast('示例数据已重置');
         }
+        renderDashboard();
+        renderCircle();
+        renderUserModal();
+        toast('本机手账已清除');
+      }
+    });
+
+    $('userBody').addEventListener('submit', function (e) {
+      if (e.target && e.target.id === 'deskAuthForm') {
+        e.preventDefault();
+        submitDeskAuth(e.target);
       }
     });
 
@@ -576,6 +673,7 @@
       mine: !!post.mine,
       dishId: post.dishId,
       dishName: post.dishName,
+      stallName: post.stallName || '',
       art: post.art,
       rating: post.rating,
       price: post.price,
@@ -597,16 +695,21 @@
         const stats = await A.schoolStats();
         if (stats) {
           D.SchoolStats.get = function () { return stats; };
+          const stallRank = Array.isArray(stats.stalls);
+          const rankRows = stallRank ? stats.stalls : (stats.canteens || []);
+          const rankTab = DATA_TABS.filter(function (tab) { return tab.id === 'rank'; })[0];
+          rankTab.title = stallRank ? '档口人气榜' : '食堂人气榜';
           D.schoolRankRows = function () {
             let max = 1;
-            stats.canteens.forEach(function (row) {
+            rankRows.forEach(function (row) {
               if (row.checkins > max) max = row.checkins;
             });
-            return stats.canteens.slice()
+            return rankRows.slice()
               .sort(function (a, b) { return b.checkins - a.checkins; })
               .map(function (row) {
                 return {
                   name: row.name,
+                  sub: row.canteen || '',
                   short: row.name,
                   n: row.checkins,
                   avgRating: row.rating,
@@ -627,6 +730,7 @@
         }
       }
     }
+    renderUserChip();
     renderDashboard();
     renderCircle();
     bindEvents();

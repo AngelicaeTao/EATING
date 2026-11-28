@@ -176,7 +176,7 @@
       '</svg>';
   }
 
-  /* ---------- 食堂性价比榜 ---------- */
+  /* ---------- 档口性价比榜 ---------- */
   function rank(el, rows, limit) {
     if (!el) return;
     el.classList.add('rank-list');
@@ -192,6 +192,7 @@
           '<span class="rank-no">' + (i + 1) + '</span>' +
           '<div class="rank-main">' +
           '<div class="rank-top"><span class="rank-name">' + esc(r.name) + '</span>' +
+          (r.sub ? '<span class="rank-sub">' + esc(r.sub) + '</span>' : '') +
           '<span class="rank-meta">★' + r.avgRating.toFixed(1) + ' · 均价 ¥' + Math.round(r.avgPrice) + '</span></div>' +
           '<div class="rank-bar"><i data-w="' + r.pct + '%"></i></div>' +
           '</div>' +

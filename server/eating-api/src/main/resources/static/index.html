@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通大干饭图鉴 · 双端演示入口</title>
+<link rel="stylesheet" href="shared/tokens.css">
+<style>
+  body {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 28px 16px;
+    background-color: #14100c;
+    background-image: radial-gradient(90% 70% at 50% 0%, #2c241b 0%, #14100c 65%);
+  }
+
+  .poster {
+    position: relative;
+    width: min(960px, 100%);
+    padding: 34px 38px 26px;
+    background-color: var(--paper);
+    background-image: var(--noise),
+      radial-gradient(120% 70% at 50% 0%, rgba(255, 251, 240, 0.6), transparent 60%),
+      repeating-linear-gradient(0deg, transparent 0 27px, rgba(43, 37, 29, 0.05) 27px 28px);
+    border: 2px solid var(--ink);
+    border-radius: 8px 22px 10px 18px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+  }
+
+  .poster > .tape.tl {
+    top: -12px;
+    left: 28px;
+  }
+
+  .poster > .tape.tr {
+    top: -12px;
+    right: 30px;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.28em;
+    color: var(--ink-2);
+    text-align: center;
+  }
+
+  h1 {
+    font-family: var(--font-hand);
+    font-size: 46px;
+    line-height: 1.08;
+    text-align: center;
+    margin: 6px 0 4px;
+    letter-spacing: 0.04em;
+  }
+
+  .sub {
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-2);
+    letter-spacing: 0.05em;
+  }
+
+  .stamps {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin: 14px 0 22px;
+    flex-wrap: wrap;
+  }
+
+  .stamp {
+    font-size: 11px;
+    padding: 3px 8px 2px;
+  }
+
+  .entries {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 18px;
+  }
+
+  .entry-card {
+    position: relative;
+    display: block;
+    padding: 14px 16px 16px;
+    background: var(--card);
+    background-image: var(--noise);
+    border: 2px solid var(--ink);
+    border-radius: 6px 16px 8px 14px;
+    box-shadow: var(--shadow);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .entry-card:hover {
+    transform: translateY(-4px) rotate(-0.3deg);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .entry-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .entry-label strong {
+    font-family: var(--font-hand);
+    font-size: 22px;
+    font-weight: 400;
+  }
+
+  .entry-label span {
+    font-size: 10px;
+    color: var(--ink-2);
+    letter-spacing: 0.06em;
+  }
+
+  .preview {
+    position: relative;
+    height: 168px;
+    border: 1.6px solid var(--ink);
+    border-radius: 4px;
+    background: var(--paper-light);
+    overflow: hidden;
+    padding: 8px;
+  }
+
+  /* 电脑端示意 */
+  .mini-desk {
+    display: flex;
+    height: 100%;
+    border: 1.6px solid var(--ink);
+    background: #fdf7e9;
+  }
+
+  .mini-spine {
+    width: 22px;
+    flex: none;
+    border-right: 1.4px solid var(--ink);
+    background: var(--paper-deep);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding-top: 6px;
+  }
+
+  .mini-spine i {
+    width: 12px;
+    height: 2px;
+    background: var(--ink-3);
+    display: block;
+  }
+
+  .mini-main {
+    flex: 1;
+    padding: 5px 6px;
+    min-width: 0;
+  }
+
+  .mini-top {
+    height: 7px;
+    width: 54%;
+    background: var(--ink-3);
+    margin-bottom: 5px;
+  }
+
+  .mini-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    margin-bottom: 5px;
+  }
+
+  .mini-kpis i {
+    height: 14px;
+    background: var(--card);
+    border: 1px solid var(--ink-3);
+    display: block;
+  }
+
+  .mini-charts {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 3px;
+    margin-bottom: 3px;
+  }
+
+  .mini-charts i {
+    height: 42px;
+    border: 1px solid var(--ink-3);
+    background:
+      repeating-linear-gradient(0deg, transparent 0 9px, rgba(43, 37, 29, 0.09) 9px 10px),
+      var(--card);
+    display: block;
+  }
+
+  .mini-charts i:last-child {
+    background:
+      radial-gradient(circle at 50% 50%, transparent 0 10px, rgba(43, 37, 29, 0.14) 10px 11px, transparent 11px 18px, rgba(43, 37, 29, 0.14) 18px 19px, transparent 19px),
+      var(--card);
+  }
+
+  .mini-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+
+  .mini-rows i {
+    height: 24px;
+    border: 1px solid var(--ink-3);
+    background: var(--card);
+    display: block;
+  }
+
+  /* 手机端示意 */
+  .mini-phone-wrap {
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+
+  .mini-phone {
+    width: 84px;
+    height: 146px;
+    border: 1.8px solid var(--ink);
+    border-radius: 10px;
+    background: #fdf7e9;
+    padding: 6px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .mini-phone .bar {
+    height: 5px;
+    width: 62%;
+    background: var(--ink-3);
+  }
+
+  .mini-phone .card {
+    flex: none;
+    height: 30px;
+    border: 1px solid var(--ink-3);
+    background: var(--card);
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    align-items: center;
+  }
+
+  .mini-phone .card i {
+    width: 20px;
+    height: 20px;
+    background: rgba(222, 90, 28, 0.22);
+    border: 1px solid rgba(43, 37, 29, 0.35);
+    display: block;
+    flex: none;
+  }
+
+  .mini-phone .card span {
+    flex: 1;
+  }
+
+  .mini-phone .card span b {
+    display: block;
+    height: 3px;
+    width: 80%;
+    background: var(--ink-3);
+    margin-bottom: 3px;
+  }
+
+  .mini-phone .card span em {
+    display: block;
+    height: 2px;
+    width: 55%;
+    background: rgba(43, 37, 29, 0.25);
+  }
+
+  .mini-phone .tabs {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    border-top: 1px solid var(--ink-3);
+    padding-top: 3px;
+  }
+
+  .mini-phone .tabs i {
+    height: 5px;
+    background: rgba(43, 37, 29, 0.22);
+    display: block;
+  }
+
+  .mini-phone .tabs i:nth-child(2) {
+    background: var(--accent);
+  }
+
+  .entry-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    font-family: var(--font-hand);
+    font-size: 17px;
+    color: var(--accent);
+  }
+
+  .entry-desc {
+    margin-top: 6px;
+    font-size: 10.5px;
+    color: var(--ink-2);
+    line-height: 1.6;
+  }
+
+  .admin-entry {
+    margin-top: 18px;
+    text-align: center;
+  }
+
+  .admin-entry .btn {
+    width: min(360px, 100%);
+    justify-content: center;
+  }
+
+  .admin-entry small {
+    color: var(--ink-2);
+    font-size: 10px;
+    font-weight: 400;
+  }
+
+  .foot {
+    margin-top: 22px;
+    padding-top: 12px;
+    border-top: 1.6px dashed rgba(43, 37, 29, 0.28);
+    text-align: center;
+    font-size: 10.5px;
+    color: var(--ink-2);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 760px) {
+    .poster {
+      padding: 28px 20px 20px;
+    }
+
+    h1 {
+      font-size: 36px;
+    }
+
+    .entries {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="poster">
+  <span class="tape tl"></span>
+  <span class="tape tr"></span>
+
+  <p class="eyebrow">TRAE ON CAMPUS · 南通大学 · NO.114514</p>
+  <h1>通大干饭图鉴</h1>
+  <p class="sub">一个人的手账，一群人的干饭图鉴</p>
+
+  <div class="stamps">
+    <span class="stamp">饮食与探店</span>
+    <span class="stamp">可视化仪表盘</span>
+    <span class="stamp">手绘 · 纸质手账</span>
+  </div>
+
+  <div class="entries">
+    <a class="entry-card" href="mobile/index.html">
+      <div class="entry-label">
+        <strong>手机端 · 打卡记录</strong>
+        <span>LONG SCREEN</span>
+      </div>
+      <div class="preview">
+        <div class="mini-phone-wrap">
+          <div class="mini-phone">
+            <div class="bar"></div>
+            <div class="card"><i></i><span><b></b><em></em></span></div>
+            <div class="card"><i></i><span><b></b><em></em></span></div>
+            <div class="card"><i></i><span><b></b><em></em></span></div>
+            <div class="tabs"><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <span class="entry-go">进入手机端 →</span>
+      <p class="entry-desc">手账时间流、10 秒打卡、今天吃啥抽签、数据与广场。</p>
+    </a>
+
+    <a class="entry-card" href="desktop/index.html">
+      <div class="entry-label">
+        <strong>电脑端 · 数据与圈子</strong>
+        <span>16 : 9</span>
+      </div>
+      <div class="preview">
+        <div class="mini-desk">
+          <div class="mini-spine"><i></i><i></i><i></i></div>
+          <div class="mini-main">
+            <div class="mini-top"></div>
+            <div class="mini-kpis"><i></i><i></i><i></i><i></i></div>
+            <div class="mini-charts"><i></i><i></i></div>
+            <div class="mini-rows"><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <span class="entry-go">进入电脑端 →</span>
+      <p class="entry-desc">数据总览一屏战报，干饭圈子刷全校帖子、看详情、点赞。</p>
+    </a>
+  </div>
+
+  <div class="admin-entry">
+    <a class="btn btn-ghost" href="admin/index.html">进入管理台 <small>食堂 / 菜品清单维护</small> →</a>
+  </div>
+
+  <p class="foot">纯静态原型 · 无需联网 · 数据保存在本机浏览器<br>建议演示顺序：先在手机端打卡一餐，再到电脑端看数据与圈子</p>
+</main>
+</body>
+</html>

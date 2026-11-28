@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通大干饭图鉴 · 电脑端</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="desktop.css">
+</head>
+<body class="desk-body">
+<div class="desk-stage" id="stage">
+
+  <!-- ================= 书脊导航 ================= -->
+  <aside class="spine">
+    <div class="spine-brand">
+      <span class="spine-mark hand">图鉴</span>
+      <p class="spine-title hand">通大干饭图鉴</p>
+      <span class="spine-no">NO.114514</span>
+    </div>
+
+    <nav class="spine-nav" aria-label="主导航">
+      <button class="spine-item active" data-view="dashboard" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg>
+        <span>数据总览</span>
+      </button>
+      <button class="spine-item" data-view="circle" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+        <span>干饭圈子</span>
+      </button>
+    </nav>
+
+    <div class="spine-foot">
+      <div class="spine-user-nav">
+        <button class="spine-mini" data-user="profile" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.3 3.1-5.4 7-5.4s7 2.1 7 5.4"/></svg>
+          <span>我的</span>
+        </button>
+        <button class="spine-mini" data-user="settings" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+          <span>设置</span>
+        </button>
+      </div>
+      <p class="spine-tip">纯静态演示<br>数据存在本机</p>
+    </div>
+  </aside>
+
+  <!-- ================= 主内容 ================= -->
+  <div class="desk-main">
+    <header class="desk-head">
+      <div class="desk-title">
+        <p class="eyebrow">TRAE ON CAMPUS · 南通大学 · NO.114514</p>
+        <h1 class="hand">通大干饭图鉴</h1>
+        <p class="desk-sub">一个人的手账，一群人的干饭图鉴</p>
+      </div>
+      <div class="desk-head-right">
+        <div class="head-date" id="headDate"></div>
+        <div class="user-wrap">
+          <button class="user-chip" id="userChip" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span class="avatar">登</span>
+            <span class="user-meta">
+              <strong class="hand">登录</strong>
+              <span>游客 · 点击登录</span>
+            </span>
+            <svg class="user-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="user-menu" id="userMenu" role="menu" hidden>
+            <button type="button" data-user="profile" role="menuitem">个人信息</button>
+            <button type="button" data-user="settings" role="menuitem">设置</button>
+            <button type="button" data-user="about" role="menuitem">关于图鉴</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ---------- 数据总览 ---------- -->
+    <section class="dview active" id="dview-dashboard">
+      <div class="school-strip" id="dSchoolKpi"></div>
+
+      <div class="data-stage">
+        <div class="paper-panel data-panel">
+          <div class="panel-head">
+            <h3 class="panel-title" id="dataTitle">全校打卡趋势</h3>
+            <span class="panel-tag" id="dataTag">近 7 天 · 打卡人次</span>
+          </div>
+          <div class="data-canvas" id="dataCanvas"></div>
+        </div>
+
+        <p class="data-source">数据来源：全校汇总，由服务端计算 · 当前为演示示例数据</p>
+
+        <div class="data-tabs" id="dataTabs">
+          <button class="data-tab active" data-tab="trend" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 4 6-8 3 3"/><path d="M3 21h18"/></svg>
+            <span>打卡趋势</span>
+          </button>
+          <button class="data-tab" data-tab="taste" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 6-3 10H7L4 9z"/><circle cx="12" cy="12" r="2.4"/></svg>
+            <span>口味偏好</span>
+          </button>
+          <button class="data-tab" data-tab="rank" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <span>食堂人气</span>
+          </button>
+          <button class="data-tab" data-tab="heat" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg>
+            <span>饭点热力</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 干饭圈子 ---------- -->
+    <section class="dview" id="dview-circle">
+      <div class="circle-toolbar">
+        <div class="filter-chips no-scrollbar" id="dFilters"></div>
+        <span class="circle-meta" id="circleCount"></span>
+      </div>
+
+      <div class="circle-layout">
+        <div class="post-grid" id="postGrid"></div>
+
+        <aside class="circle-rail">
+          <div class="paper-panel rail-panel">
+            <h3 class="panel-title">本周人气菜品</h3>
+            <p class="panel-sub">按帖子点赞数排序</p>
+            <ol class="hot-list" id="hotDishes"></ol>
+          </div>
+
+          <div class="paper-panel rail-panel">
+            <h3 class="panel-title">活跃干饭人</h3>
+            <p class="panel-sub">本周发帖最勤的几位</p>
+            <div class="active-list" id="activeUsers"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ================= 帖子详情 ================= -->
+<div class="overlay" id="postModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-label="帖子详情">
+    <button class="modal-close" id="modalClose" type="button" aria-label="关闭">×</button>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ================= 我的 / 设置 ================= -->
+<div class="overlay" id="userModal" aria-hidden="true">
+  <div class="modal-card user-modal-card" role="dialog" aria-label="我的账户">
+    <button class="modal-close" id="userClose" type="button" aria-label="关闭">×</button>
+    <div id="userBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="../shared/config.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/charts.js"></script>
+<script src="../shared/app.js"></script>
+<script src="desktop.js"></script>
+</body>
+</html>

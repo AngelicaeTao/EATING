@@ -186,6 +186,16 @@ public class CheckinService {
         checkin.getTasteTags().addAll(tags);
     }
 
+    @Transactional
+    public CheckinView share(Long userId, Long id) {
+        Checkin checkin = getRequired(id);
+        if (!checkin.getUser().getId().equals(userId)) {
+            throw BusinessException.forbidden("只能上传自己的打卡");
+        }
+        synchronizePost(checkin, true);
+        return CheckinView.from(checkins.save(checkin));
+    }
+
     private void synchronizePost(Checkin checkin, boolean shouldSync) {
         checkin.setSyncedToPost(shouldSync);
         posts.findByCheckinId(checkin.getId()).ifPresentOrElse(post -> {

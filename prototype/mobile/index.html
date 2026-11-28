@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#e7d9bc">
 <title>通大干饭图鉴 · 手机端</title>
 <link rel="stylesheet" href="../shared/tokens.css">
-<link rel="stylesheet" href="mobile.css">
+<link rel="stylesheet" href="mobile.css?v=20261128d">
 </head>
 <body class="phone-body">
 <div class="phone" id="phone">
@@ -81,7 +81,7 @@
         <h2 class="hand"><span class="marker">记一餐</span></h2>
         <span class="stamp">TODAY</span>
       </div>
-      <p class="hint checkin-tip" id="checkinTip">选食堂 → 写菜名 → 打分，10 秒贴进手账。</p>
+      <p class="hint checkin-tip" id="checkinTip">选食堂 → 选档口 → 写菜名 → 打分，10 秒贴进手账。</p>
 
       <div class="catalog-empty" id="catalogEmpty" hidden>
         <strong>还没有可打卡的菜品</strong>
@@ -96,7 +96,12 @@
         </div>
 
         <div class="form-block">
-          <label class="field-label" for="dishNameInput"><span class="field-no">02</span>吃了什么</label>
+          <label class="field-label"><span class="field-no">02</span>哪个档口</label>
+          <div class="chip-wrap" id="stallChips"></div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label" for="dishNameInput"><span class="field-no">03</span>吃了什么</label>
           <div class="suggest-wrap">
             <input id="dishNameInput" class="dish-name-input" type="text" maxlength="64" placeholder="写菜名，优先从本食堂图鉴里选" autocomplete="off">
             <div class="dish-suggest" id="dishSuggest" hidden></div>
@@ -105,7 +110,7 @@
         </div>
 
         <div class="form-block">
-          <label class="field-label" for="priceInput"><span class="field-no">03</span>实付多少 <em class="optional">选填</em></label>
+          <label class="field-label" for="priceInput"><span class="field-no">04</span>实付多少 <em class="optional">选填</em></label>
           <div class="price-row">
             <button class="price-btn" id="priceMinus" type="button" aria-label="减一元">−</button>
             <div class="price-input-wrap">
@@ -118,13 +123,29 @@
         </div>
 
         <div class="form-block">
-          <label class="field-label"><span class="field-no">04</span>好吃吗</label>
+          <label class="field-label"><span class="field-no">05</span>好吃吗</label>
           <div class="star-row" id="starRow">
             <button type="button" data-star="1" aria-label="1 星">★</button>
             <button type="button" data-star="2" aria-label="2 星">★</button>
             <button type="button" data-star="3" aria-label="3 星">★</button>
             <button type="button" data-star="4" aria-label="4 星">★</button>
             <button type="button" data-star="5" aria-label="5 星">★</button>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label"><span class="field-no">06</span>实拍照片</label>
+          <div class="photo-picker" id="photoPicker" role="button" tabindex="0" aria-label="上传实拍照片">
+            <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <div class="photo-empty" id="photoEmpty">
+              <span class="photo-plus">+</span>
+              <strong>拍一张 / 从相册选</strong>
+              <span class="hint">JPG / PNG / WebP / GIF，5MB 以内</span>
+            </div>
+            <div class="photo-preview" id="photoPreview" hidden>
+              <img id="photoImg" alt="这一餐的实拍照片">
+              <button class="photo-remove" id="photoRemove" type="button" aria-label="移除照片">×</button>
+            </div>
           </div>
         </div>
 
@@ -139,7 +160,7 @@
         <details class="more-details" id="moreDetails">
           <summary class="hand">更多细节（选填）</summary>
           <div class="form-block">
-            <label class="field-label"><span class="field-no">05</span>排了多久</label>
+            <label class="field-label"><span class="field-no">07</span>排了多久</label>
             <div class="chip-wrap" id="queueChips">
               <button class="chip active" data-queue="" type="button">未记</button>
               <button class="chip" data-queue="0" type="button">不用排</button>
@@ -149,11 +170,11 @@
             </div>
           </div>
           <div class="form-block">
-            <label class="field-label"><span class="field-no">06</span>留句话</label>
+            <label class="field-label"><span class="field-no">08</span>留句话</label>
             <textarea id="noteInput" class="note-input" maxlength="200" placeholder="这一口值不值得？"></textarea>
           </div>
           <div class="form-block">
-            <label class="field-label"><span class="field-no">07</span>配张手绘</label>
+            <label class="field-label"><span class="field-no">09</span>配张手绘</label>
             <div class="art-options" id="artOptions"></div>
           </div>
         </details>
@@ -222,6 +243,16 @@
   </nav>
 </div>
 
+<!-- ================= 广场帖子详情 ================= -->
+<div class="overlay" id="postDetailOverlay" aria-hidden="true">
+  <div class="post-detail-card" role="dialog" aria-modal="true" aria-labelledby="postDetailTitle">
+    <span class="tape tl"></span>
+    <p class="post-detail-kicker" id="postDetailTitle">干饭广场 · 帖子详情</p>
+    <button class="post-detail-close" id="postDetailClose" type="button" aria-label="关闭帖子详情">×</button>
+    <div id="postDetailBody"></div>
+  </div>
+</div>
+
 <!-- ================= 抽签浮层 ================= -->
 <div class="overlay" id="drawOverlay" aria-hidden="true">
   <div class="draw-card" role="dialog" aria-label="今天吃啥">
@@ -245,9 +276,10 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="../shared/config.js?v=20261128b"></script>
 <script src="../shared/data.js"></script>
 <script src="../shared/charts.js"></script>
-<script src="../shared/app.js"></script>
-<script src="mobile.js"></script>
+<script src="../shared/app.js?v=20261128d"></script>
+<script src="mobile.js?v=20261128d"></script>
 </body>
 </html>

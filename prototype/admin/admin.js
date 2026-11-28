@@ -7,7 +7,7 @@
   const $ = function (id) { return document.getElementById(id); };
   const DEFAULT_BASE = 'http://localhost:8090';
 
-  let base = readRaw('tdgf.api.base') || DEFAULT_BASE;
+  let base = (window.TDGF_API_BASE) || readRaw('tdgf.api.base') || DEFAULT_BASE;
   let token = readRaw('tdgf.admin.token') || '';
   let me = null;
   let file = null;

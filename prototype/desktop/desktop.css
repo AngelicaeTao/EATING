@@ -1617,3 +1617,26 @@ body.desk-body {
   font-size: 10px;
   color: var(--ink-3);
 }
+
+/* 电脑端登录表单 */
+.user-auth { margin-top: 4px; }
+.user-auth-tabs { margin-bottom: 12px; }
+.user-auth-form { display: grid; gap: 10px; }
+.user-auth-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.user-auth-form input {
+  width: 100%;
+  padding: 9px 11px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--paper-light);
+  border: 1.6px dashed var(--ink-3);
+  border-radius: 6px;
+  outline: none;
+}
+.user-auth-form input:focus { border-color: var(--accent); background: #fffdf6; }
+.user-auth-error { min-height: 16px; margin: 0; color: var(--red); font-size: 11px; }

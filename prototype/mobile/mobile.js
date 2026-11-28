@@ -21,6 +21,7 @@
 
   const CHECKIN = {
     canteenId: null,
+    stall: '',
     dishId: null,
     dishName: '',
     rating: 4,
@@ -28,6 +29,8 @@
     queue: null,
     note: '',
     art: '',
+    photoFile: null,
+    photoPreview: '',
     sync: false
   };
 
@@ -94,6 +97,7 @@
   }
 
   function recordStall(record) {
+    if (record.stallName) return record.stallName;
     const dish = dishOfRecord(record);
     return dish && dish.stall ? dish.stall : '';
   }
@@ -151,14 +155,18 @@
       '<div class="record-title"><h3>' + esc(record.dishName) + '</h3>' +
       '<span class="record-price"' + (record.price == null ? ' style="color:var(--ink-3);font-size:11px;font-family:var(--font-ui)"' : '') + '>' +
       money(record.price) + '</span></div>' +
-      '<div class="record-loc">' + esc(canteen) + (stall ? ' · ' + esc(stall) : '') + ' · ' + D.fmtStamp(record.ts) + '</div>' +
+      '<div class="record-loc">' + (stall ? '<span class="stall-hl">' + esc(stall) + '</span> · ' : '') + esc(canteen) + ' · ' + D.fmtStamp(record.ts) + '</div>' +
       (record.note ? '<div class="record-note">' + esc(record.note) + '</div>' : '') +
       '</div></div>' +
+      (record.photoUrl ? '<div class="record-photo"><img src="' + esc(record.photoUrl) + '" alt="这一餐的实拍照片" loading="lazy"></div>' : '') +
       '<div class="record-meta">' + D.starsHTML(record.rating) +
       (queue ? '<span>' + esc(queue) + '</span>' : '') + tags +
       (record.pending ? '<span class="mini-stamp">待补传</span>' : (record.synced ? '<span class="mini-stamp">已上广场</span>' : '')) +
       '</div>' +
       '<div class="record-actions">' +
+      (A.isLoggedIn() && record.remoteId && !record.synced
+        ? '<button class="record-act" data-share-record="' + esc(record.id) + '" type="button">上传广场</button>'
+        : '') +
       '<button class="record-act danger" data-del-record="' + esc(record.id) + '" type="button">删除</button>' +
       '</div></article>';
   }
@@ -206,20 +214,62 @@
       const canteen = post.canteenId ? D.canteenOf(post.canteenId) : null;
       const dishName = post.dishName || (dish && dish.name) || '一餐';
       const canteenLabel = post.canteenName || (canteen && canteen.name) || '食堂';
+      const stallLabel = post.stallName || (dish && dish.stall) || '';
       const art = post.art || (dish && dish.art) || 'rice';
       const priceText = post.price == null ? '未记价' : '¥' + post.price;
-      return '<article class="post-card" data-post="' + esc(post.id) + '" data-dish-id="' + esc(post.dishId || (dish && dish.id) || '') + '">' +
+      return '<article class="post-card" data-post="' + esc(post.id) + '">' +
         '<div class="post-top"><span class="avatar">' + esc(post.avatar) + '</span>' +
         '<span class="post-author">' + esc(post.author) + '</span>' +
         '<span class="post-time">' + esc(post.time) + '</span></div>' +
         '<div class="post-art">' + artHTML(art) + '</div>' +
         '<p class="post-note">' + esc(post.note) + '</p>' +
-        '<div class="post-foot"><span>' + esc(canteenLabel) + ' · ' + esc(dishName) + '</span>' +
+        '<div class="post-foot"><span>' + (stallLabel ? '<span class="stall-hl">' + esc(stallLabel) + '</span> · ' : '') + esc(canteenLabel) + ' · ' + esc(dishName) + '</span>' +
         D.starsHTML(post.rating) + '<span>' + priceText + '</span>' +
         (post.mine ? '<button class="post-del" data-del-post="' + esc(post.id) + '" type="button">删除</button>' : '') +
         '<span class="mini-stamp" style="margin-left:auto">' + (post.remoteId ? '广场' : '本机') + '</span>' +
         '</div></article>';
     }).join('');
+  }
+
+  function openPostDetail(id) {
+    const post = A.posts().filter(function (item) { return item.id === id; })[0];
+    if (!post) return;
+    const dish = post.dishId ? D.dishOf(post.dishId) : null;
+    const canteen = post.canteenId ? D.canteenOf(post.canteenId) : null;
+    const dishName = post.dishName || (dish && dish.name) || '一餐';
+    const canteenLabel = post.canteenName || (canteen && canteen.name) || '食堂';
+    const stallLabel = post.stallName || (dish && dish.stall) || '';
+    const floorLabel = (dish && dish.floor) || '';
+    const art = post.art || (dish && dish.art) || 'rice';
+    const priceText = post.price == null ? '未记价' : money(post.price);
+    const rating = Number(post.rating) || 0;
+    const queue = queueText(post.queue);
+    const tags = (dish && dish.tags) || post.tags || [];
+    const tagsHTML = tags.map(function (tag) {
+      return '<span class="post-detail-tag">#' + esc(tag) + '</span>';
+    }).join('');
+
+    $('postDetailBody').innerHTML =
+      '<div class="post-top post-detail-top"><span class="avatar">' + esc(post.avatar || '饭') + '</span>' +
+      '<div><div class="post-author">' + esc(post.author || '干饭人') + '</div>' +
+      '<div class="post-detail-time">' + esc(post.time || '') + '</div></div></div>' +
+      '<div class="post-art post-detail-art">' + artHTML(art) + '</div>' +
+      '<div class="post-detail-heading"><h3 class="hand">' + esc(dishName) + '</h3><strong>' + esc(priceText) + '</strong></div>' +
+      '<div class="post-detail-stars">' + D.starsHTML(rating) + '<span>' + rating.toFixed(1) + ' 分</span></div>' +
+      '<p class="post-detail-location">' + (stallLabel ? '<span class="stall-hl">' + esc(stallLabel) + '</span> · ' : '') +
+      esc(canteenLabel) + (floorLabel ? ' · ' + esc(floorLabel) : '') + '</p>' +
+      '<div class="post-detail-note"><span>干饭笔记</span><p>' + esc(post.note || '这一餐，值得记一笔。') + '</p></div>' +
+      ((queue || tagsHTML) ? '<div class="post-detail-meta">' +
+        (queue ? '<span class="post-detail-tag">' + esc(queue) + '</span>' : '') + tagsHTML + '</div>' : '');
+
+    $('postDetailOverlay').classList.add('show');
+    $('postDetailOverlay').setAttribute('aria-hidden', 'false');
+    $('postDetailClose').focus();
+  }
+
+  function closePostDetail() {
+    $('postDetailOverlay').classList.remove('show');
+    $('postDetailOverlay').setAttribute('aria-hidden', 'true');
   }
 
   /* ---------------- 打卡 ---------------- */
@@ -229,6 +279,34 @@
       return '<button class="chip' + (active ? ' active' : '') + '" data-canteen="' + esc(canteen.id) + '" type="button">' +
         '<span class="dot"></span>' + esc(canteen.name) +
         (canteen.area ? '<span class="sub">' + esc(canteen.area) + '</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+
+  function stallOptions() {
+    const seen = {};
+    const list = [];
+    A.dishes().forEach(function (dish) {
+      if (dish.canteenId !== CHECKIN.canteenId || !dish.stall) return;
+      if (seen[dish.stall]) return;
+      seen[dish.stall] = true;
+      list.push({ name: dish.stall, floor: dish.floor || '' });
+    });
+    return list;
+  }
+
+  function renderStallChips() {
+    const stalls = stallOptions();
+    const node = $('stallChips');
+    if (!stalls.length) {
+      node.innerHTML = '<span class="hint">这个食堂还没有档口信息，直接写菜名即可。</span>';
+      return;
+    }
+    node.innerHTML = stalls.map(function (stall) {
+      const active = CHECKIN.stall === stall.name;
+      return '<button class="chip' + (active ? ' active' : '') + '" data-stall="' + esc(stall.name) + '" type="button">' +
+        '<span class="dot"></span>' + esc(stall.name) +
+        (stall.floor ? '<span class="sub">' + esc(stall.floor) + '</span>' : '') +
         '</button>';
     }).join('');
   }
@@ -255,6 +333,7 @@
     }
     if (!A.isLoggedIn()) CHECKIN.syncInit = false;
     $('canteenChips').innerHTML = canteenChips();
+    renderStallChips();
     $('dishNameInput').value = CHECKIN.dishName;
     $('priceInput').value = CHECKIN.price == null ? '' : CHECKIN.price;
     $('noteInput').value = CHECKIN.note;
@@ -266,6 +345,7 @@
       chip.classList.toggle('active', value === CHECKIN.queue);
     });
     renderArtOptions();
+    renderPhoto();
     renderSyncToggle();
     renderDishMeta();
     $('submitHint').textContent = A.isLoggedIn()
@@ -290,6 +370,66 @@
       return '<button class="art-opt' + (active ? ' active' : '') + '" data-art="' + option.kind + '" type="button" title="' + option.label + '">' +
         artHTML(option.kind || 'rice') + '</button>';
     }).join('');
+  }
+
+  /* ---------------- 实拍照片 ---------------- */
+  const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+  function renderPhoto() {
+    const has = !!CHECKIN.photoPreview;
+    $('photoEmpty').hidden = has;
+    $('photoPreview').hidden = !has;
+    if (has) $('photoImg').src = CHECKIN.photoPreview;
+    else $('photoImg').removeAttribute('src');
+  }
+
+  function clearPhoto(update) {
+    if (CHECKIN.photoPreview && CHECKIN.photoPreview.indexOf('blob:') === 0) {
+      URL.revokeObjectURL(CHECKIN.photoPreview);
+    }
+    CHECKIN.photoFile = null;
+    CHECKIN.photoPreview = '';
+    if (update !== false) renderPhoto();
+  }
+
+  function handlePhotoPick(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+      toast('仅支持 JPG、PNG、WebP、GIF 图片');
+      return;
+    }
+    if (file.size > PHOTO_MAX_BYTES) {
+      toast('照片不能超过 5MB');
+      return;
+    }
+    clearPhoto(false);
+    CHECKIN.photoFile = file;
+    CHECKIN.photoPreview = URL.createObjectURL(file);
+    renderPhoto();
+  }
+
+  function compressPhoto(file) {
+    return new Promise(function (resolve) {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = function () {
+        const max = 1000;
+        const scale = Math.min(1, max / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      image.onerror = function () {
+        URL.revokeObjectURL(url);
+        resolve('');
+      };
+      image.src = url;
+    });
   }
 
   function currentDish() {
@@ -320,7 +460,9 @@
       return;
     }
     let list = A.dishes().filter(function (dish) {
-      return dish.canteenId === CHECKIN.canteenId && (!query || dish.name.indexOf(query) >= 0);
+      return dish.canteenId === CHECKIN.canteenId &&
+        (!CHECKIN.stall || dish.stall === CHECKIN.stall) &&
+        (!query || dish.name.indexOf(query) >= 0);
     });
     list = list.slice(0, 8);
     if (!list.length) {
@@ -340,6 +482,7 @@
   function selectDish(dish) {
     CHECKIN.dishId = dish.id;
     CHECKIN.dishName = dish.name;
+    CHECKIN.stall = dish.stall || CHECKIN.stall;
     CHECKIN.art = dish.art || CHECKIN.art;
     $('dishNameInput').value = dish.name;
     $('dishSuggest').hidden = true;
@@ -348,6 +491,7 @@
       $('priceInput').value = dish.price;
     }
     currentArt = dish.art || currentArt;
+    renderStallChips();
     renderArtOptions();
     renderDishMeta();
   }
@@ -357,13 +501,29 @@
     const dishName = $('dishNameInput').value.trim();
     if (!CHECKIN.canteenId) { toast('先选一个食堂'); return; }
     if (!dishName) { toast('写下吃了什么'); $('dishNameInput').focus(); return; }
+    const dish = currentDish();
+    const stall = CHECKIN.stall || (dish && dish.stall) || '';
+    if (stallOptions().length && !stall) { toast('顺手选个档口，让大家知道你在哪吃的'); return; }
     const priceValue = $('priceInput').value;
     const price = priceValue === '' ? null : Math.max(0, Number(priceValue));
     const button = $('submitBtn');
     button.disabled = true;
     try {
+      let photoUrl = '';
+      if (CHECKIN.photoFile) {
+        if (A.isLoggedIn() && A.online()) {
+          try {
+            photoUrl = await A.uploadPhoto(CHECKIN.photoFile);
+          } catch (e) {
+            toast('照片上传失败，本次先不存照片');
+          }
+        } else {
+          photoUrl = await compressPhoto(CHECKIN.photoFile);
+        }
+      }
       const result = await A.addCheckin({
         canteenId: CHECKIN.canteenId,
+        stall: stall,
         dishId: CHECKIN.dishId,
         dishName: dishName,
         price: price,
@@ -371,6 +531,7 @@
         queue: CHECKIN.queue,
         note: $('noteInput').value.trim(),
         art: currentArt,
+        photoUrl: photoUrl,
         syncPost: syncState()
       });
       const record = result.record || {};
@@ -388,12 +549,14 @@
 
   function resetCheckin(keepCanteen) {
     CHECKIN.dishId = null;
+    CHECKIN.stall = '';
     CHECKIN.dishName = '';
     CHECKIN.price = null;
     CHECKIN.queue = null;
     CHECKIN.note = '';
     CHECKIN.art = '';
     CHECKIN.rating = 4;
+    clearPhoto(false);
     CHECKIN.sync = A.isLoggedIn() ? !!mineSettings().sync : false;
     CHECKIN.syncInit = true;
     currentArt = '';
@@ -408,6 +571,7 @@
   function startCheckinWithDish(dish) {
     if (!dish) return;
     CHECKIN.canteenId = dish.canteenId;
+    CHECKIN.stall = dish.stall || '';
     CHECKIN.dishId = dish.id;
     CHECKIN.dishName = dish.name;
     CHECKIN.price = dish.price;
@@ -585,7 +749,7 @@
       '<p class="panel-sub">单位：元 · 每天吃了多少</p><div class="chart" id="mineTrend"></div></div>' +
       '<div class="paper-panel m-panel"><h3 class="panel-title">口味雷达</h3>' +
       '<p class="panel-sub">按菜品标签估算</p><div id="mineRadar"></div></div>' +
-      '<div class="paper-panel m-panel"><h3 class="panel-title">食堂性价比榜</h3>' +
+      '<div class="paper-panel m-panel"><h3 class="panel-title">档口性价比榜</h3>' +
       '<p class="panel-sub">评分 × 均价，手打分数</p><div id="mineRank"></div></div>' +
       '<div class="paper-panel m-panel"><h3 class="panel-title">探店足迹</h3>' +
       '<p class="panel-sub">点亮一个食堂任意一道菜即可盖章</p><div id="mineCoverage"></div>' +
@@ -760,6 +924,21 @@
     });
 
     $('recordList').addEventListener('click', async function (event) {
+      const share = event.target.closest('[data-share-record]');
+      if (share) {
+        const item = A.records().filter(function (r) { return r.id === share.dataset.shareRecord; })[0];
+        if (!item) return;
+        share.disabled = true;
+        try {
+          await A.shareCheckin(item);
+          renderAll();
+          toast('已上传到广场');
+        } catch (e) {
+          share.disabled = false;
+          toast(e.message);
+        }
+        return;
+      }
       const del = event.target.closest('[data-del-record]');
       if (!del) return;
       const record = A.records().filter(function (r) { return r.id === del.dataset.delRecord; })[0];
@@ -789,19 +968,7 @@
         return;
       }
       const card = event.target.closest('[data-post]');
-      if (card) {
-        const dishId = card.dataset.dishId;
-        if (dishId) {
-          const dish = D.dishOf(dishId);
-          if (dish) startCheckinWithDish(dish);
-          return;
-        }
-        const post = A.posts().filter(function (p) { return p.id === card.dataset.post; })[0];
-        if (post) {
-          const dish = A.dishes().filter(function (d) { return d.name === post.dishName; })[0];
-          if (dish) startCheckinWithDish(dish);
-        }
-      }
+      if (card) openPostDetail(card.dataset.post);
     });
 
     $('canteenChips').addEventListener('click', function (event) {
@@ -809,7 +976,19 @@
       if (!chip) return;
       CHECKIN.canteenId = chip.dataset.canteen;
       CHECKIN.dishId = null;
+      CHECKIN.stall = '';
       renderCheckin();
+    });
+
+    $('stallChips').addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-stall]');
+      if (!chip) return;
+      CHECKIN.stall = chip.dataset.stall;
+      const dish = currentDish();
+      if (dish && dish.stall && dish.stall !== CHECKIN.stall) CHECKIN.dishId = null;
+      renderStallChips();
+      renderDishMeta();
+      suggestDishes(true);
     });
 
     $('dishNameInput').addEventListener('input', function (event) {
@@ -851,6 +1030,24 @@
       currentArt = button.dataset.art;
       CHECKIN.art = currentArt;
       renderArtOptions();
+    });
+
+    $('photoPicker').addEventListener('click', function () {
+      $('photoInput').click();
+    });
+
+    $('photoPicker').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        $('photoInput').click();
+      }
+    });
+
+    $('photoInput').addEventListener('change', handlePhotoPick);
+
+    $('photoRemove').addEventListener('click', function (event) {
+      event.stopPropagation();
+      clearPhoto();
     });
 
     $('syncToggle').addEventListener('click', function () {
@@ -923,6 +1120,14 @@
           toast(e.message);
         }
       }
+    });
+
+    $('postDetailClose').addEventListener('click', closePostDetail);
+    $('postDetailOverlay').addEventListener('click', function (event) {
+      if (event.target === $('postDetailOverlay')) closePostDetail();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && $('postDetailOverlay').classList.contains('show')) closePostDetail();
     });
 
     $('drawBtn').addEventListener('click', openDraw);

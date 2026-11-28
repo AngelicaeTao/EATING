@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -46,6 +49,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleUploadSize(MaxUploadSizeExceededException exception) {
         return ResponseEntity.status(413).body(ApiResponse.error(413, "图片不能超过5MB"));
+    }
+
+    /**
+     * 静态资源未找到：Spring 6.1 对目录路径（如 /mobile/）会抛 NoResourceFoundException。
+     * 目录路径 forward 到该目录下的 index.html（多页应用入口），真正缺失的资源返回 404，
+     * 避免被兜底的 handleUnknown 误判成 500。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ModelAndView handleNoResourceFound(NoResourceFoundException exception, HttpServletRequest request) {
+        String path = request.getRequestURI();
+        boolean looksLikeDir = path.endsWith("/") || !path.substring(path.lastIndexOf('/') + 1).contains(".");
+        if (looksLikeDir) {
+            String forward = path.endsWith("/") ? path + "index.html" : path + "/index.html";
+            return new ModelAndView("forward:" + forward);
+        }
+        ModelAndView mv = new ModelAndView();
+        mv.setStatus(org.springframework.http.HttpStatus.NOT_FOUND);
+        return mv;
     }
 
     @ExceptionHandler(Exception.class)

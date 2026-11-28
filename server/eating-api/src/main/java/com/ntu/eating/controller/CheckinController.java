@@ -41,6 +41,11 @@ public class CheckinController {
         return ApiResponse.ok(checkinService.mineSummary(AuthInterceptor.currentUserId(request)));
     }
 
+    @PostMapping("/checkins/{id}/post")
+    public ApiResponse<CheckinView> share(HttpServletRequest servletRequest, @PathVariable Long id) {
+        return ApiResponse.ok(checkinService.share(AuthInterceptor.currentUserId(servletRequest), id));
+    }
+
     @DeleteMapping("/checkins/{id}")
     public ApiResponse<Void> deleteMine(HttpServletRequest request, @PathVariable Long id) {
         checkinService.deleteMine(AuthInterceptor.currentUserId(request), id);
