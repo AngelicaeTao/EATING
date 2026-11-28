@@ -30,6 +30,16 @@
     </nav>
 
     <div class="spine-foot">
+      <div class="spine-user-nav">
+        <button class="spine-mini" data-user="profile" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.3 3.1-5.4 7-5.4s7 2.1 7 5.4"/></svg>
+          <span>我的</span>
+        </button>
+        <button class="spine-mini" data-user="settings" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+          <span>设置</span>
+        </button>
+      </div>
       <a class="spine-phone" href="../mobile/index.html">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>
         <span>手机端<br>去打卡 →</span>
@@ -48,11 +58,19 @@
       </div>
       <div class="desk-head-right">
         <div class="head-date" id="headDate"></div>
-        <div class="user-chip">
-          <span class="avatar">卢</span>
-          <div class="user-meta">
-            <strong class="hand">小卢</strong>
-            <span>干饭一级选手</span>
+        <div class="user-wrap">
+          <button class="user-chip" id="userChip" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span class="avatar">卢</span>
+            <span class="user-meta">
+              <strong class="hand">小卢</strong>
+              <span>干饭一级选手</span>
+            </span>
+            <svg class="user-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="user-menu" id="userMenu" role="menu" hidden>
+            <button type="button" data-user="profile" role="menuitem">个人信息</button>
+            <button type="button" data-user="settings" role="menuitem">设置</button>
+            <button type="button" data-user="about" role="menuitem">关于图鉴</button>
           </div>
         </div>
       </div>
@@ -137,10 +155,19 @@
   </div>
 </div>
 
+<!-- ================= 我的 / 设置 ================= -->
+<div class="overlay" id="userModal" aria-hidden="true">
+  <div class="modal-card user-modal-card" role="dialog" aria-label="我的账户">
+    <button class="modal-close" id="userClose" type="button" aria-label="关闭">×</button>
+    <div id="userBody"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="../shared/data.js"></script>
 <script src="../shared/charts.js"></script>
+<script src="../shared/app.js"></script>
 <script src="desktop.js"></script>
 </body>
 </html>

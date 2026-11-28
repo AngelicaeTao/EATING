@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通大干饭图鉴 · 管理台</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-body">
+
+<header class="admin-head">
+  <div class="admin-brand">
+    <span class="admin-mark hand">管理</span>
+    <div>
+      <h1 class="hand">通大干饭图鉴 · 管理台</h1>
+      <p>食堂 / 菜品清单导入与维护</p>
+    </div>
+  </div>
+  <div class="admin-head-right">
+    <label class="api-field">
+      <span>服务地址</span>
+      <input id="apiBase" type="text" spellcheck="false">
+    </label>
+    <span class="api-status" id="apiStatus">检测中…</span>
+    <div class="admin-user" id="adminUser" hidden>
+      <span class="avatar" id="adminAvatar">管</span>
+      <div><strong id="adminName">管理员</strong><em id="adminRole">ADMIN</em></div>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">退出</button>
+    </div>
+  </div>
+</header>
+
+<main class="admin-main">
+
+  <!-- 登录 -->
+  <section class="admin-login" id="loginPanel">
+    <div class="paper-panel login-card">
+      <span class="tape tl"></span>
+      <span class="tape tr"></span>
+      <p class="login-eyebrow">ADMIN ONLY</p>
+      <h2 class="hand">管理员登录</h2>
+      <p class="hint">默认账号 admin / Admin123456，可在服务端 application.yml 修改。</p>
+      <form id="loginForm" autocomplete="on">
+        <label class="form-field"><span>用户名</span><input id="loginUsername" type="text" value="admin" autocomplete="username" required></label>
+        <label class="form-field"><span>密码</span><input id="loginPassword" type="password" placeholder="请输入密码" autocomplete="current-password" required></label>
+        <button class="btn btn-primary btn-block" type="submit">登录管理台</button>
+      </form>
+      <p class="login-error" id="loginError"></p>
+    </div>
+  </section>
+
+  <!-- 管理内容 -->
+  <section id="adminPanel" hidden>
+    <nav class="admin-tabs" id="adminTabs">
+      <button class="admin-tab active" type="button" data-view="import">导入清单</button>
+      <button class="admin-tab" type="button" data-view="canteens">食堂管理</button>
+      <button class="admin-tab" type="button" data-view="dishes">菜品管理</button>
+    </nav>
+
+    <!-- 导入 -->
+    <div class="admin-view active" id="view-import">
+      <div class="paper-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="hand">导入食堂菜品清单</h2>
+            <p class="hint">先预览，再勾选需要导入的行。重复菜品会自动跳过。</p>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="测试导入-11行.xlsx" download>下载测试文件</a>
+        </div>
+        <div class="upload-row">
+          <label class="file-drop" id="fileDrop">
+            <input id="fileInput" type="file" accept=".xlsx,.xls" hidden>
+            <span class="file-icon">＋</span>
+            <strong id="fileName">选择 Excel 文件</strong>
+            <em>支持 .xlsx / .xls，首行需含「食堂/区域」「菜品明细」</em>
+          </label>
+          <button class="btn btn-primary" id="previewBtn" type="button" disabled>预览</button>
+        </div>
+        <div class="import-summary" id="importSummary" hidden></div>
+        <div class="preview-table-wrap" id="previewWrap" hidden>
+          <table class="admin-table preview-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" id="checkAll" title="全选可导入行"></th>
+                <th>行号</th>
+                <th>食堂 / 区域</th>
+                <th>楼层</th>
+                <th>店铺 / 窗口</th>
+                <th>菜品明细</th>
+                <th>参考价</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="previewBody"></tbody>
+          </table>
+        </div>
+        <div class="import-actions" id="importActions" hidden>
+          <span class="hint" id="selectedCount">已选 0 行</span>
+          <button class="btn btn-primary" id="importBtn" type="button">导入选中行</button>
+        </div>
+        <div class="import-result" id="importResult" hidden></div>
+      </div>
+    </div>
+
+    <!-- 食堂 -->
+    <div class="admin-view" id="view-canteens">
+      <div class="split">
+        <div class="paper-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="hand" id="canteenFormTitle">新增食堂</h2>
+              <p class="hint">食堂名称会作为画册的一级分组。</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="canteenReset" type="button" hidden>取消编辑</button>
+          </div>
+          <form id="canteenForm" class="stack-form">
+            <input type="hidden" id="canteenId">
+            <label class="form-field"><span>食堂名称</span><input id="canteenName" type="text" maxlength="64" placeholder="例如：一食堂" required></label>
+            <label class="form-field"><span>位置 / 校区</span><input id="canteenLocation" type="text" maxlength="128" placeholder="例如：啬园校区"></label>
+            <button class="btn btn-primary btn-block" type="submit" id="canteenSubmit">保存食堂</button>
+          </form>
+        </div>
+        <div class="paper-panel">
+          <div class="panel-head"><h2 class="hand">现有食堂</h2><span class="hint" id="canteenCount"></span></div>
+          <div class="list" id="canteenList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 菜品 -->
+    <div class="admin-view" id="view-dishes">
+      <div class="paper-panel">
+        <div class="panel-head">
+          <div><h2 class="hand">菜品列表</h2><p class="hint">支持按食堂、关键词筛选，单页最多 100 条。</p></div>
+          <button class="btn btn-primary btn-sm" id="dishNew" type="button">新增菜品</button>
+        </div>
+        <div class="filter-row">
+          <select id="dishCanteenFilter"><option value="">全部食堂</option></select>
+          <input id="dishKeyword" type="text" placeholder="搜索菜名 / 档口">
+          <button class="btn btn-ghost btn-sm" id="dishSearch" type="button">筛选</button>
+        </div>
+        <div class="dish-form-wrap" id="dishFormWrap" hidden>
+          <form id="dishForm" class="dish-form">
+            <input type="hidden" id="dishId">
+            <label class="form-field"><span>所属食堂</span><select id="dishCanteen" required></select></label>
+            <label class="form-field"><span>菜品名称</span><input id="dishName" type="text" maxlength="64" required></label>
+            <label class="form-field"><span>店铺 / 窗口</span><input id="dishStall" type="text" maxlength="128"></label>
+            <label class="form-field"><span>楼层</span><input id="dishFloor" type="text" maxlength="32"></label>
+            <label class="form-field"><span>校区</span><input id="dishCampus" type="text" maxlength="32"></label>
+            <label class="form-field"><span>实付参考价（数字）</span><input id="dishPrice" type="number" min="0" step="0.01"></label>
+            <label class="form-field"><span>清单参考价（文本）</span><input id="dishReferencePrice" type="text" maxlength="64" placeholder="例如 10–15元"></label>
+            <label class="form-field full"><span>口味与特点</span><input id="dishFlavor" type="text" maxlength="500"></label>
+            <label class="form-field"><span>推荐指数</span><input id="dishRecommendation" type="text" maxlength="16"></label>
+            <label class="form-field"><span>数据性质</span><input id="dishDataNature" type="text" maxlength="64" value="管理员录入"></label>
+            <label class="form-field full"><span>备注</span><input id="dishRemark" type="text" maxlength="255"></label>
+            <div class="dish-form-actions">
+              <button class="btn btn-ghost btn-sm" id="dishCancel" type="button">取消</button>
+              <button class="btn btn-primary btn-sm" type="submit" id="dishSubmit">保存菜品</button>
+            </div>
+          </form>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead><tr><th>ID</th><th>食堂</th><th>档口</th><th>菜品</th><th>参考价</th><th>口味</th><th class="col-actions">操作</th></tr></thead>
+            <tbody id="dishBody"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="dishPager"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="admin.js"></script>
+</body>
+</html>

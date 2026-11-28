@@ -1,0 +1,39 @@
+server:
+  # 8080 在本机可能被 NVIDIA Broadcast 占用，默认使用 8090，前端 app.js 与此保持一致
+  port: ${SERVER_PORT:8090}
+
+spring:
+  application:
+    name: eating-server
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:eating_atlas}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
+eating:
+  jwt:
+    secret: ${JWT_SECRET:eating-local-development-secret-change-before-production}
+    expiration-days: ${JWT_EXPIRATION_DAYS:7}
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  seed:
+    # 演示数据默认关闭：食堂与菜品由管理员在 admin 页导入，打卡由真实用户产生
+    enabled: ${SEED_DEMO_DATA:false}
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:Admin123456}
+    nickname: ${ADMIN_NICKNAME:管理员}
+
+logging:
+  level:
+    root: info

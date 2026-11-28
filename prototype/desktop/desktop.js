@@ -6,13 +6,37 @@
 
   const D = window.TDGF;
   const Charts = window.Charts;
+  const A = window.App;
   const $ = function (id) {
     return document.getElementById(id);
   };
 
+  let serverMode = false;
+  let serverPosts = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      t.classList.remove('show');
+    }, 1900);
+  }
+
   const state = {
     view: 'dashboard',
     dataTab: 'trend',
+    userSection: 'profile',
     filter: 'all',
     liked: {},
     modalPost: null
@@ -52,7 +76,8 @@
       '<div class="strip-item">' +
         '<span class="strip-label">今日全校打卡</span>' +
         '<strong class="strip-value">' + fmtNum(k.todayCheckins) + '<small>人次</small></strong>' +
-        '<span class="strip-delta up">↑ ' + k.todayDelta + '%</span>' +
+        '<span class="strip-delta ' + (k.todayDelta >= 0 ? 'up' : 'down') + '">' +
+          (k.todayDelta >= 0 ? '↑ ' : '↓ ') + Math.abs(k.todayDelta) + '%</span>' +
       '</div>' +
       '<div class="strip-item">' +
         '<span class="strip-label">本周活跃干饭人</span>' +
@@ -110,7 +135,7 @@
 
   /* ---------------- 干饭圈子 ---------------- */
   function renderFilters() {
-    const items = [{ id: 'all', label: '全部' }];
+    const items = [{ id: 'all', label: '全部' }, { id: 'mine', label: '我的帖子' }];
     D.CANTEENS.forEach(function (c) {
       items.push({ id: c.id, label: c.name });
     });
@@ -122,8 +147,9 @@
   }
 
   function filteredPosts() {
-    return D.POSTS.filter(function (p) {
+    return D.PostStore.all().filter(function (p) {
       if (state.filter === 'all') return true;
+      if (state.filter === 'mine') return D.PostStore.isMine(p);
       if (state.filter === 'high') return p.rating >= 5;
       return p.canteenId === state.filter;
     });
@@ -141,7 +167,9 @@
 
   function postCardHTML(p) {
     const dish = D.dishOf(p.dishId);
-    const art = dish ? dish.art : 'rice';
+    const art = p.art || (dish ? dish.art : 'rice');
+    const mine = D.PostStore.isMine(p);
+    const tagText = dish ? '#' + dish.tags.join(' #') : (p.dishName ? '#' + p.dishName : '');
     return (
       '<article class="post-card" data-post="' + p.id + '">' +
         '<div class="post-top">' +
@@ -151,11 +179,12 @@
           '<span class="post-time">' + D.starsHTML(p.rating) + '</span>' +
         '</div>' +
         '<div class="post-art">' + D.foodArt(art) + '</div>' +
-        '<p class="post-note">' + p.note + '</p>' +
+        '<p class="post-note">' + esc(p.note) + '</p>' +
         '<div class="post-foot">' +
           '<span>¥' + p.price + '</span>' +
-          '<span>' + (dish ? '#' + dish.tags.join(' #') : '') + '</span>' +
+          '<span>' + esc(tagText) + '</span>' +
           likeButtonHTML(p) +
+          (mine ? '<button class="post-del" type="button" data-del-post="' + p.id + '">删除</button>' : '') +
         '</div>' +
       '</article>'
     );
@@ -163,9 +192,16 @@
 
   function renderPosts() {
     const list = filteredPosts();
-    $('circleCount').textContent = list.length + ' 条帖子 · ' + D.POSTS.length + ' 位干饭人';
+    const authors = {};
+    D.PostStore.all().forEach(function (p) {
+      authors[p.author] = true;
+    });
+    $('circleCount').textContent = list.length + ' 条帖子 · ' + Object.keys(authors).length + ' 位干饭人';
     if (!list.length) {
-      $('postGrid').innerHTML = '<div class="paper-panel" style="grid-column:1/-1;text-align:center;padding:28px;"><p class="hint">这个点位还没有帖子，等你来开张。</p></div>';
+      const empty = state.filter === 'mine'
+        ? '你还没有上墙的帖子，去手机端手账里点「上广场」。'
+        : '这个点位还没有帖子，等你来开张。';
+      $('postGrid').innerHTML = '<div class="paper-panel" style="grid-column:1/-1;text-align:center;padding:28px;"><p class="hint">' + empty + '</p></div>';
       return;
     }
     $('postGrid').innerHTML = list.map(postCardHTML).join('');
@@ -206,33 +242,19 @@
 
   /* ---------------- 帖子详情 ---------------- */
   function openPost(id) {
-    const post = D.POSTS.filter(function (x) {
+    const post = D.PostStore.all().filter(function (x) {
       return x.id === id;
     })[0];
     if (!post) return;
     state.modalPost = id;
     const dish = D.dishOf(post.dishId);
+    const mine = D.PostStore.isMine(post);
     const picked = [];
     for (let i = 0; i < 3; i++) {
       picked.push(COMMENTS[(D.POSTS.indexOf(post) + i * 2) % COMMENTS.length]);
     }
-    $('modalBody').innerHTML =
-      '<div class="modal-art">' + D.foodArt(dish ? dish.art : 'rice') + '</div>' +
-      '<div class="modal-info">' +
-        '<div class="modal-author">' +
-          '<span class="avatar">' + post.avatar + '</span>' +
-          '<div><div class="modal-author-name">' + post.author + '</div>' +
-          '<div class="modal-author-sub">' + canteenName(post.canteenId) + ' · ' + post.time + '</div></div>' +
-          '<span class="modal-stars">' + D.starsHTML(post.rating) + '</span>' +
-        '</div>' +
-        '<p class="modal-note">「' + post.note + '」</p>' +
-        '<div class="modal-meta">' +
-          '<span>菜品：' + (dish ? dish.name : '—') + '</span>' +
-          '<span>实付：¥' + post.price + '</span>' +
-          '<span>标签：' + (dish ? '#' + dish.tags.join(' #') : '—') + '</span>' +
-          likeButtonHTML(post) +
-        '</div>' +
-        '<div class="modal-comments">' +
+    const commentsHTML = post.comments > 0
+      ? '<div class="modal-comments">' +
           '<div class="modal-comments-title">干饭人怎么说</div>' +
           picked.map(function (c) {
             return (
@@ -242,7 +264,26 @@
               '</div>'
             );
           }).join('') +
+        '</div>'
+      : '<div class="modal-comments"><p class="hint">还没有人评论，等人来抄作业。</p></div>';
+    $('modalBody').innerHTML =
+      '<div class="modal-art">' + D.foodArt(post.art || (dish ? dish.art : 'rice')) + '</div>' +
+      '<div class="modal-info">' +
+        '<div class="modal-author">' +
+          '<span class="avatar">' + post.avatar + '</span>' +
+          '<div><div class="modal-author-name">' + post.author + '</div>' +
+          '<div class="modal-author-sub">' + canteenName(post.canteenId) + ' · ' + post.time + '</div></div>' +
+          '<span class="modal-stars">' + D.starsHTML(post.rating) + '</span>' +
         '</div>' +
+        '<p class="modal-note">「' + esc(post.note) + '」</p>' +
+        '<div class="modal-meta">' +
+          '<span>菜品：' + esc(post.dishName || (dish ? dish.name : '—')) + '</span>' +
+          '<span>实付：' + (post.price == null ? '未记' : '¥' + post.price) + '</span>' +
+          '<span>标签：' + esc(dish ? '#' + dish.tags.join(' #') : (post.dishName ? '#' + post.dishName : '—')) + '</span>' +
+          likeButtonHTML(post) +
+          (mine ? '<button class="post-del" type="button" data-del-post="' + post.id + '">删除帖子</button>' : '') +
+        '</div>' +
+        commentsHTML +
       '</div>';
 
     $('postModal').classList.add('show');
@@ -255,10 +296,119 @@
     $('postModal').setAttribute('aria-hidden', 'true');
   }
 
+  /* ---------------- 我的 / 设置 ---------------- */
+  function userSettingRow(key, title, sub, on) {
+    return (
+      '<div class="user-setting-row">' +
+        '<div><strong>' + title + '</strong><span>' + sub + '</span></div>' +
+        '<button class="switch' + (on ? ' on' : '') + '" type="button" data-setting="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '"><i></i></button>' +
+      '</div>'
+    );
+  }
+
+  function renderUserModal() {
+    const loggedIn = !!(A && A.isLoggedIn());
+    const overview = loggedIn ? A.overview() : D.computeStats(D.Store.read());
+    const u = loggedIn
+      ? { name: A.user().nickname || A.user().username, avatar: (A.user().nickname || A.user().username || '干').slice(0, 1), title: overview.title.name, no: '' }
+      : D.USER;
+    const s = overview;
+    const set = D.Settings.get();
+    const section = state.userSection;
+
+    const head =
+      '<div class="user-modal-head">' +
+        '<span class="avatar">' + u.avatar + '</span>' +
+        '<div class="user-modal-id">' +
+          '<h2>' + u.name + '</h2>' +
+          '<p>南通大学 · 计算机学院 · 2023 级</p>' +
+          '<span class="user-modal-tag">' + u.title + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="user-tabs">' +
+        '<button class="user-tab' + (section === 'profile' ? ' active' : '') + '" type="button" data-user-tab="profile">个人信息</button>' +
+        '<button class="user-tab' + (section === 'settings' ? ' active' : '') + '" type="button" data-user-tab="settings">设置</button>' +
+      '</div>';
+
+    let body = '';
+    if (section === 'settings') {
+      body =
+        userSettingRow('notify', '消息提醒', '饭点到了叫你一声', set.notify) +
+        userSettingRow('openCheckin', '公开我的打卡', '让饭搭子看到你在哪吃', set.openCheckin) +
+        '<div class="user-actions">' +
+          '<button class="btn btn-ghost user-danger" type="button" data-user-action="reset">清除本地示例数据</button>' +
+        '</div>' +
+        '<p class="user-modal-note">设置会保存在本机，手机端与电脑端共用。</p>';
+    } else {
+      body =
+        '<div class="user-stats">' +
+          '<div class="user-stat"><strong>' + s.weekMeals + '</strong><span>本周打卡</span></div>' +
+          '<div class="user-stat"><strong>¥' + s.weekSpend + '</strong><span>本周花费</span></div>' +
+          '<div class="user-stat"><strong>' + s.streak + '</strong><span>连续天数</span></div>' +
+        '</div>' +
+        '<div class="user-info-list">' +
+          '<div class="user-info-row"><span>昵称</span><span>' + u.name + '</span></div>' +
+          '<div class="user-info-row"><span>' + (loggedIn ? '账号' : '学号') + '</span><span>' +
+            (loggedIn ? A.user().username : '2023' + u.no) + '</span></div>' +
+          '<div class="user-info-row"><span>' + (loggedIn ? '账号来源' : '学院') + '</span><span>' +
+            (loggedIn ? '云端账号 · 与服务端同步' : '计算机学院 · 2023 级') + '</span></div>' +
+          '<div class="user-info-row"><span>常驻点位</span><span>一食堂</span></div>' +
+          '<div class="user-info-row"><span>探店足迹</span><span>' + s.visitedIds.length + ' / ' + s.totalPoints + ' 个点位</span></div>' +
+        '</div>' +
+        '<p class="user-modal-note">' + (loggedIn ? '当前账号已连接服务端，数据来自云端手账。' : '当前为演示账号，登录体系后续接入服务端。') + '</p>';
+    }
+
+    $('userBody').innerHTML = head + body;
+  }
+
+  function openUser(section) {
+    state.userSection = section === 'settings' ? 'settings' : 'profile';
+    renderUserModal();
+    $('userModal').classList.add('show');
+    $('userModal').setAttribute('aria-hidden', 'false');
+    closeUserMenu();
+  }
+
+  function closeUser() {
+    $('userModal').classList.remove('show');
+    $('userModal').setAttribute('aria-hidden', 'true');
+  }
+
+  function toggleUserMenu(force) {
+    const menu = $('userMenu');
+    const open = typeof force === 'boolean' ? force : menu.hidden;
+    menu.hidden = !open;
+    $('userChip').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function closeUserMenu() {
+    toggleUserMenu(false);
+  }
+
   function toggleLike(id) {
     state.liked[id] = !state.liked[id];
     renderPosts();
     if (state.modalPost) openPost(state.modalPost);
+  }
+
+  async function deletePost(id) {
+    if (!window.confirm('删除这条帖子？')) return;
+    if (serverMode && A) {
+      const post = serverPosts.filter(function (p) { return p.id === id; })[0];
+      try {
+        await A.deleteMyPost(post);
+        serverPosts = A.posts().map(toDesktopPost);
+      } catch (e) {
+        toast(e.message);
+        return;
+      }
+    } else {
+      D.PostStore.remove(id);
+    }
+    if (state.modalPost === id) closePost();
+    renderPosts();
+    renderRail();
+    toast('帖子已删除');
   }
 
   /* ---------------- 视图切换 ---------------- */
@@ -282,6 +432,72 @@
       switchView(btn.getAttribute('data-view'));
     });
 
+    $('userChip').addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleUserMenu();
+    });
+
+    $('userMenu').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-user]');
+      if (!btn) return;
+      const target = btn.getAttribute('data-user');
+      if (target === 'about') {
+        closeUserMenu();
+        toast('通大干饭图鉴 · v0.1 · TRAE on Campus 参赛原型');
+        return;
+      }
+      openUser(target);
+    });
+
+    document.querySelector('.spine-foot').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-user]');
+      if (!btn) return;
+      openUser(btn.getAttribute('data-user'));
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.user-wrap')) closeUserMenu();
+    });
+
+    $('userClose').addEventListener('click', closeUser);
+    $('userModal').addEventListener('click', function (e) {
+      if (e.target === $('userModal')) closeUser();
+    });
+
+    $('userBody').addEventListener('click', function (e) {
+      const tab = e.target.closest('[data-user-tab]');
+      if (tab) {
+        state.userSection = tab.getAttribute('data-user-tab');
+        renderUserModal();
+        return;
+      }
+      const setBtn = e.target.closest('[data-setting]');
+      if (setBtn) {
+        const key = setBtn.getAttribute('data-setting');
+        const cur = D.Settings.get();
+        const patch = {};
+        patch[key] = !cur[key];
+        D.Settings.set(patch);
+        renderUserModal();
+        toast(key === 'notify' ? (patch[key] ? '消息提醒已开启' : '消息提醒已关闭') : (patch[key] ? '打卡已公开' : '打卡已设为仅自己可见'));
+        return;
+      }
+      const actionBtn = e.target.closest('[data-user-action]');
+      if (actionBtn && actionBtn.getAttribute('data-user-action') === 'reset') {
+        if (serverMode && A) {
+          A.clearLocal();
+          renderDashboard();
+          renderCircle();
+          renderUserModal();
+          toast('本机手账已清除');
+        } else {
+          D.Store.reset();
+          renderUserModal();
+          toast('示例数据已重置');
+        }
+      }
+    });
+
     $('dFilters').addEventListener('click', function (e) {
       const btn = e.target.closest('[data-filter]');
       if (!btn) return;
@@ -291,6 +507,12 @@
     });
 
     $('postGrid').addEventListener('click', function (e) {
+      const del = e.target.closest('[data-del-post]');
+      if (del) {
+        e.stopPropagation();
+        deletePost(del.getAttribute('data-del-post'));
+        return;
+      }
       const like = e.target.closest('[data-like]');
       if (like) {
         e.stopPropagation();
@@ -302,6 +524,11 @@
     });
 
     $('modalBody').addEventListener('click', function (e) {
+      const del = e.target.closest('[data-del-post]');
+      if (del) {
+        deletePost(del.getAttribute('data-del-post'));
+        return;
+      }
       const like = e.target.closest('[data-like]');
       if (like) toggleLike(like.getAttribute('data-like'));
     });
@@ -311,7 +538,11 @@
       if (e.target === $('postModal')) closePost();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closePost();
+      if (e.key === 'Escape') {
+        closePost();
+        closeUser();
+        closeUserMenu();
+      }
     });
 
     $('dataTabs').addEventListener('click', function (e) {
@@ -336,7 +567,66 @@
     });
   }
 
-  function init() {
+  function toDesktopPost(post) {
+    return {
+      id: post.id,
+      author: post.author,
+      avatar: post.avatar,
+      authorId: post.mine ? 'me' : 'other',
+      mine: !!post.mine,
+      dishId: post.dishId,
+      dishName: post.dishName,
+      art: post.art,
+      rating: post.rating,
+      price: post.price,
+      note: post.note,
+      likes: 0,
+      comments: 0,
+      time: post.time,
+      ts: post.ts,
+      canteenId: post.canteenId,
+      remoteId: post.remoteId
+    };
+  }
+
+  async function init() {
+    if (A) {
+      await A.ready;
+      if (A.online()) {
+        serverMode = true;
+        const stats = await A.schoolStats();
+        if (stats) {
+          D.SchoolStats.get = function () { return stats; };
+          D.schoolRankRows = function () {
+            let max = 1;
+            stats.canteens.forEach(function (row) {
+              if (row.checkins > max) max = row.checkins;
+            });
+            return stats.canteens.slice()
+              .sort(function (a, b) { return b.checkins - a.checkins; })
+              .map(function (row) {
+                return {
+                  name: row.name,
+                  short: row.name,
+                  n: row.checkins,
+                  avgRating: row.rating,
+                  avgPrice: row.price,
+                  score: row.checkins,
+                  pct: Math.round((row.checkins / max) * 100)
+                };
+              });
+          };
+        }
+        serverPosts = A.posts().map(toDesktopPost);
+        D.PostStore.all = function () { return serverPosts; };
+        D.PostStore.isMine = function (post) { return !!(post && post.mine); };
+        if (A.isLoggedIn()) {
+          D.USER.name = A.user().nickname || A.user().username;
+          D.USER.avatar = D.USER.name.slice(0, 1);
+          D.USER.title = A.overview().title.name;
+        }
+      }
+    }
     renderDashboard();
     renderCircle();
     bindEvents();

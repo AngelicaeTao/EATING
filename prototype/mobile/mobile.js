@@ -1,623 +1,954 @@
 /* ============================================================
-   通大干饭图鉴 · 手机端交互
+   通大干饭图鉴 · 手机端
+   依赖：shared/data.js、shared/charts.js、shared/app.js
    ============================================================ */
 (function () {
   'use strict';
 
   const D = window.TDGF;
-  const Charts = window.Charts;
-  const $ = function (id) {
-    return document.getElementById(id);
-  };
+  const A = window.App;
+  const $ = function (id) { return document.getElementById(id); };
+  const $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
 
-  const ART_META = [
-    { kind: 'wok', label: '香锅' },
-    { kind: 'noodle', label: '面条' },
-    { kind: 'rice', label: '米饭' },
-    { kind: 'milk', label: '奶茶' },
-    { kind: 'dumpling', label: '包子' },
-    { kind: 'skewer', label: '炸串' },
-    { kind: 'fish', label: '鱼' },
-    { kind: 'soup', label: '甜汤' },
-    { kind: 'pancake', label: '煎饼' }
-  ];
+  let currentTab = 'home';
+  let homeRange = 'all';
+  let sqFilter = 'all';
+  let collectionFilter = 'all';
+  let authMode = 'login';
+  let currentArt = '';
+  let drawPick = null;
+  let drawTimer = null;
 
-  const state = {
-    records: D.Store.read(),
-    range: 'all',
-    tab: 'home',
+  const CHECKIN = {
     canteenId: null,
     dishId: null,
-    price: 0,
-    rating: 0,
-    queue: 0,
-    art: 'rice',
+    dishName: '',
+    rating: 4,
+    price: null,
+    queue: null,
     note: '',
-    newId: null,
-    liked: {},
-    drawPick: null,
-    sqFilter: 'all'
+    art: '',
+    sync: false
   };
 
-  /* ---------------- 通用 ---------------- */
-  let toastTimer = null;
-  function toast(msg) {
-    const t = $('toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      t.classList.remove('show');
-    }, 1900);
+  const ART_OPTIONS = [
+    { kind: '', label: '自动' },
+    { kind: 'noodle', label: '面' },
+    { kind: 'rice', label: '饭' },
+    { kind: 'milk', label: '饮' },
+    { kind: 'dumpling', label: '点心' },
+    { kind: 'skewer', label: '烤炸' },
+    { kind: 'fish', label: '鱼' },
+    { kind: 'soup', label: '汤' }
+  ];
+
+  /* ---------------- 基础工具 ---------------- */
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function toast(message) {
+    const node = $('toast');
+    node.textContent = message;
+    node.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { node.classList.remove('show'); }, 2400);
+  }
+
+  function startOfDay(date) {
+    const copy = new Date(date);
+    copy.setHours(0, 0, 0, 0);
+    return copy;
+  }
+
+  function isWeek(ts) {
+    const date = new Date(ts);
+    const start = startOfDay(new Date());
+    start.setDate(start.getDate() - 6);
+    return date >= start;
+  }
+
+  function isToday(ts) {
+    return startOfDay(new Date(ts)).getTime() === startOfDay(new Date()).getTime();
+  }
+
+  function money(value) {
+    if (value == null || value === '') return '未记价';
+    return '¥' + Number(value).toFixed(Number(value) % 1 === 0 ? 0 : 1);
+  }
+
+  function artHTML(kind) {
+    return D.foodArt(kind || 'rice');
   }
 
   function canteenName(id) {
-    const c = D.canteenOf(id);
-    return c ? c.name : '未知点位';
+    const canteen = D.canteenOf(id);
+    return canteen ? canteen.name : '食堂';
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function dishOfRecord(record) {
+    if (record.dishId) return D.dishOf(record.dishId);
+    return null;
   }
 
-  function queueText(min) {
-    if (!min) return '不用排队';
-    return '排队 ' + min + ' 分钟';
+  function recordStall(record) {
+    const dish = dishOfRecord(record);
+    return dish && dish.stall ? dish.stall : '';
   }
 
-  function scrollTop() {
-    window.scrollTo(0, 0);
+  function queueText(queue) {
+    if (queue == null || queue === '') return '';
+    if (Number(queue) === 0) return '不用排';
+    return '排队 ' + queue + ' 分钟';
   }
 
-  /* ---------------- 手账首页 ---------------- */
+  /* ---------------- 手账 ---------------- */
+  function filteredRecords() {
+    const list = A.records().slice().sort(function (a, b) {
+      return new Date(b.ts) - new Date(a.ts);
+    });
+    if (homeRange === 'week') return list.filter(function (r) { return isWeek(r.ts); });
+    if (homeRange === 'today') return list.filter(function (r) { return isToday(r.ts); });
+    return list;
+  }
+
   function renderWeekStrip() {
-    const s = D.computeStats(state.records);
-    let delta = '<span>上周暂无记录</span>';
-    if (s.delta !== null) {
-      if (s.delta > 0) delta = '<span class="up">↑ 比上周多 ' + s.delta + '%</span>';
-      else if (s.delta < 0) delta = '<span class="down">↓ 比上周少 ' + Math.abs(s.delta) + '%</span>';
-      else delta = '<span>与上周持平</span>';
-    }
+    const overview = A.overview();
     $('weekStrip').innerHTML =
-      '<div class="stat-card">' +
-        '<div class="stat-label">本周花费</div>' +
-        '<div class="stat-value">¥' + s.weekSpend + '</div>' +
-        '<div class="kpi-foot">' + delta + '</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-        '<div class="stat-label">本周打卡</div>' +
-        '<div class="stat-value">' + s.weekMeals + '<small>餐</small></div>' +
-        '<div class="kpi-foot">均价 ¥' + s.avgPrice + ' / 餐</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-        '<div class="stat-label">连续打卡</div>' +
-        '<div class="stat-value">' + s.streak + '<small>天</small></div>' +
-        '<div class="kpi-foot">别断，图鉴在看着你</div>' +
-      '</div>' +
-      '<div class="week-foot">已点亮 <b>' + s.visitedIds.length + '</b> / ' + s.totalPoints + ' 个点位，' +
-        '<span>新点位打卡会在足迹页盖上一枚章。</span></div>';
+      '<div class="stat-card"><div class="stat-label">本周打卡</div><div class="stat-value">' + overview.weekMeals + '<small>餐</small></div></div>' +
+      '<div class="stat-card"><div class="stat-label">本周花费</div><div class="stat-value">' + overview.weekSpend + '<small>元</small></div></div>' +
+      '<div class="stat-card"><div class="stat-label">已盖章食堂</div><div class="stat-value">' + overview.stamped + '<small>/ ' + overview.canteenTotal + '</small></div></div>' +
+      '<div class="week-foot">连续打卡 <b>' + overview.streak + '</b> 天 · 图鉴点亮 <b>' + overview.dishLit + '</b> / ' + overview.dishTotal + ' 道</div>';
   }
 
-  function filterRecords() {
-    if (state.range === 'all') return state.records.slice();
-    const now = new Date();
-    const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const weekStart = new Date(t0);
-    weekStart.setDate(weekStart.getDate() - 6);
-    return state.records.filter(function (r) {
-      const d = new Date(r.ts);
-      if (state.range === 'week') return d >= weekStart;
-      return D.dayKey(d) === D.dayKey(t0);
-    });
+  function renderGuestBanner() {
+    const banner = $('guestBanner');
+    if (A.isLoggedIn()) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    const pending = A.pendingCount();
+    banner.querySelector('span').textContent = pending
+      ? '有 ' + pending + ' 条打卡待补传，登录后自动同步。'
+      : '打卡会先存在本机，登录后自动补传。';
   }
 
-  function recordCardHTML(r) {
-    const dish = D.dishOf(r.dishId);
-    const tags = dish && dish.tags.length ? dish.tags.map(function (t) { return '#' + t; }).join(' ') : '';
-    const isNew = state.newId === r.id ? ' is-new' : '';
-    return (
-      '<article class="record-card' + isNew + '">' +
-        '<div class="record-top">' +
-          '<div class="record-art">' + D.foodArt(r.art || (dish ? dish.art : 'rice')) + '</div>' +
-          '<div class="record-info">' +
-            '<div class="record-title"><h3>' + r.dishName + '</h3><span class="record-price">¥' + r.price + '</span></div>' +
-            '<p class="record-loc">' + canteenName(r.canteenId) + ' · ' + D.fmtStamp(r.ts) + '</p>' +
-            D.starsHTML(r.rating) +
-            '<p class="record-note">「' + esc(r.note || '没留话，但胃记住了。') + '」</p>' +
-          '</div>' +
-        '</div>' +
-        '<div class="record-meta">' +
-          '<span>' + queueText(r.queue) + '</span>' +
-          '<span>' + tags + '</span>' +
-          '<span class="mini-stamp">已贴</span>' +
-        '</div>' +
-      '</article>'
-    );
+  function recordCard(record) {
+    const dish = dishOfRecord(record);
+    const canteen = canteenName(record.canteenId);
+    const stall = recordStall(record);
+    const tags = (record.tags || (dish && dish.tags) || []).map(function (tag) {
+      return '<span class="mini-stamp" style="transform:none;margin:0;border-color:var(--ink-3);color:var(--ink-2)">' + esc(tag) + '</span>';
+    }).join('');
+    const queue = queueText(record.queue);
+    return '<article class="record-card" data-id="' + esc(record.id) + '">' +
+      '<div class="record-top">' +
+      '<div class="record-art">' + artHTML(record.art || (dish && dish.art)) + '</div>' +
+      '<div class="record-info">' +
+      '<div class="record-title"><h3>' + esc(record.dishName) + '</h3>' +
+      '<span class="record-price"' + (record.price == null ? ' style="color:var(--ink-3);font-size:11px;font-family:var(--font-ui)"' : '') + '>' +
+      money(record.price) + '</span></div>' +
+      '<div class="record-loc">' + esc(canteen) + (stall ? ' · ' + esc(stall) : '') + ' · ' + D.fmtStamp(record.ts) + '</div>' +
+      (record.note ? '<div class="record-note">' + esc(record.note) + '</div>' : '') +
+      '</div></div>' +
+      '<div class="record-meta">' + D.starsHTML(record.rating) +
+      (queue ? '<span>' + esc(queue) + '</span>' : '') + tags +
+      (record.pending ? '<span class="mini-stamp">待补传</span>' : (record.synced ? '<span class="mini-stamp">已上广场</span>' : '')) +
+      '</div>' +
+      '<div class="record-actions">' +
+      '<button class="record-act danger" data-del-record="' + esc(record.id) + '" type="button">删除</button>' +
+      '</div></article>';
   }
 
-  function renderRecords() {
-    const list = filterRecords();
-    const shown = state.range === 'all' ? list.slice(0, 12) : list;
-    $('homeCount').textContent = '共 ' + list.length + ' 条';
-    if (!shown.length) {
-      $('recordList').innerHTML =
-        '<div class="paper-panel" style="text-align:center;padding:26px 16px;">' +
-          '<p class="hand" style="font-size:20px;margin-bottom:6px;">这一页还是空白</p>' +
-          '<p class="hint">去「打卡」贴下第一张干饭贴纸吧。</p>' +
+  function renderHome() {
+    renderWeekStrip();
+    renderGuestBanner();
+    const list = filteredRecords();
+    $('homeCount').textContent = list.length ? list.length + ' 条' : '';
+    const node = $('recordList');
+    if (!list.length) {
+      const emptyText = homeRange === 'today'
+        ? '今天还没记一餐，去打卡吧。'
+        : homeRange === 'week' ? '本周还没有记录，慢慢来。' : '手账还是空的，先记下第一餐。';
+      node.innerHTML = '<div class="empty-state"><strong>还没有干饭记录</strong><p>' + emptyText + '</p>' +
+        '<button class="btn btn-primary btn-sm" data-go="checkin" type="button">去打卡</button>' +
+        (A.mode() === 'mock' ? '<button class="btn btn-ghost btn-sm" data-sample="1" type="button">填充示例手账</button>' : '') +
         '</div>';
-      return;
+      $('homeEnd').hidden = true;
+    } else {
+      node.innerHTML = list.map(recordCard).join('');
+      $('homeEnd').hidden = false;
     }
-    $('recordList').innerHTML = shown.map(recordCardHTML).join('');
-    const end = document.querySelector('.timeline-end');
-    if (end) {
-      end.textContent =
-        state.range === 'all' && list.length > 12
-          ? '— 仅展示最近 12 条 · 去数据页看全貌 —'
-          : '— 手账到底了，明天继续 —';
-    }
-    state.newId = null;
-  }
-
-  /* ---------------- 打卡 ---------------- */
-  function renderCanteenChips() {
-    const box = $('canteenChips');
-    box.innerHTML = D.CANTEENS.map(function (c) {
-      const active = state.canteenId === c.id ? ' active' : '';
-      return (
-        '<button class="chip' + active + '" type="button" data-canteen="' + c.id + '">' +
-          c.name + '<span class="sub">' + c.walk + '</span>' +
-        '</button>'
-      );
-    }).join('');
-  }
-
-  function renderDishes() {
-    const box = $('dishChips');
-    if (!state.canteenId) {
-      box.innerHTML = '<span class="hint">先选一个点位</span>';
-      return;
-    }
-    const list = D.DISHES.filter(function (d) {
-      return d.canteenId === state.canteenId;
-    });
-    box.innerHTML = list.map(function (d) {
-      const active = state.dishId === d.id ? ' active' : '';
-      return (
-        '<button class="chip' + active + '" type="button" data-dish="' + d.id + '">' +
-          d.name + '<span class="sub">¥' + d.price + '</span>' +
-        '</button>'
-      );
-    }).join('');
-  }
-
-  function renderStars() {
-    const buttons = $('starRow').querySelectorAll('button');
-    for (let i = 0; i < buttons.length; i++) {
-      const v = Number(buttons[i].getAttribute('data-star'));
-      buttons[i].classList.toggle('on', v <= state.rating);
-    }
-  }
-
-  function renderQueue() {
-    const buttons = $('queueChips').querySelectorAll('.chip');
-    for (let i = 0; i < buttons.length; i++) {
-      buttons[i].classList.toggle('active', Number(buttons[i].getAttribute('data-queue')) === state.queue);
-    }
-  }
-
-  function renderArtOptions() {
-    $('artOptions').innerHTML = ART_META.map(function (a) {
-      const active = state.art === a.kind ? ' active' : '';
-      return (
-        '<button class="art-opt' + active + '" type="button" data-art="' + a.kind + '" title="' + a.label + '" aria-label="' + a.label + '">' +
-          D.foodArt(a.kind) +
-        '</button>'
-      );
-    }).join('');
-  }
-
-  function syncPrice() {
-    $('priceInput').value = state.price;
-  }
-
-  function resetForm() {
-    state.canteenId = null;
-    state.dishId = null;
-    state.price = 0;
-    state.rating = 0;
-    state.queue = 0;
-    state.art = 'rice';
-    state.note = '';
-    $('noteInput').value = '';
-    const tagChips = $('noteTags').querySelectorAll('.chip');
-    for (let i = 0; i < tagChips.length; i++) tagChips[i].classList.remove('active');
-    renderCanteenChips();
-    renderDishes();
-    renderStars();
-    renderQueue();
-    renderArtOptions();
-    syncPrice();
-  }
-
-  function prefillForm(dish) {
-    state.canteenId = dish.canteenId;
-    state.dishId = dish.id;
-    state.price = dish.price;
-    state.rating = 0;
-    state.art = dish.art;
-    renderCanteenChips();
-    renderDishes();
-    renderArtOptions();
-    syncPrice();
-    renderStars();
-  }
-
-  function bindCheckin() {
-    $('canteenChips').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-canteen]');
-      if (!btn) return;
-      state.canteenId = btn.getAttribute('data-canteen');
-      state.dishId = null;
-      renderCanteenChips();
-      renderDishes();
-    });
-
-    $('dishChips').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-dish]');
-      if (!btn) return;
-      const dish = D.dishOf(btn.getAttribute('data-dish'));
-      if (!dish) return;
-      state.dishId = dish.id;
-      state.price = dish.price;
-      state.art = dish.art;
-      renderDishes();
-      renderArtOptions();
-      syncPrice();
-    });
-
-    $('priceMinus').addEventListener('click', function () {
-      state.price = Math.max(0, Number(state.price) - 1);
-      syncPrice();
-    });
-    $('pricePlus').addEventListener('click', function () {
-      state.price = Math.min(99, Number(state.price) + 1);
-      syncPrice();
-    });
-    $('priceInput').addEventListener('input', function () {
-      state.price = Math.max(0, Math.min(99, Number($('priceInput').value) || 0));
-    });
-
-    $('starRow').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-star]');
-      if (!btn) return;
-      state.rating = Number(btn.getAttribute('data-star'));
-      renderStars();
-    });
-
-    $('queueChips').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-queue]');
-      if (!btn) return;
-      state.queue = Number(btn.getAttribute('data-queue'));
-      renderQueue();
-    });
-
-    $('noteTags').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-tag]');
-      if (!btn) return;
-      const tag = btn.getAttribute('data-tag');
-      const input = $('noteInput');
-      if (input.value.indexOf(tag) !== -1) return;
-      input.value = (input.value ? input.value + '，' : '') + tag;
-      state.note = input.value;
-      btn.classList.toggle('active');
-    });
-
-    $('noteInput').addEventListener('input', function (e) {
-      state.note = e.target.value;
-    });
-
-    $('artOptions').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-art]');
-      if (!btn) return;
-      state.art = btn.getAttribute('data-art');
-      renderArtOptions();
-    });
-
-    $('checkinForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!state.canteenId) {
-        toast('先选一个点位');
-        return;
-      }
-      if (!state.dishId) {
-        toast('还差一道菜');
-        return;
-      }
-      if (!state.rating) {
-        toast('给这一餐打个分吧');
-        return;
-      }
-      const dish = D.dishOf(state.dishId);
-      const rec = {
-        id: 'r-' + Date.now(),
-        ts: new Date().toISOString(),
-        canteenId: state.canteenId,
-        dishId: state.dishId,
-        dishName: dish ? dish.name : '一餐',
-        price: Number(state.price) || 0,
-        rating: state.rating,
-        queue: state.queue,
-        note: ($('noteInput').value || '').trim(),
-        art: state.art
-      };
-      state.records = D.Store.add(rec);
-      state.newId = rec.id;
-      toast('贴好啦，已写进手账');
-      resetForm();
-      switchTab('home', true);
-      scrollTop();
-    });
-  }
-
-  /* ---------------- 数据 ---------------- */
-  function renderData() {
-    const s = D.computeStats(state.records);
-    let delta = '上周暂无记录';
-    if (s.delta !== null) {
-      if (s.delta > 0) delta = '<span class="up">↑ ' + s.delta + '%</span> 较上周';
-      else if (s.delta < 0) delta = '<span class="down">↓ ' + Math.abs(s.delta) + '%</span> 较上周';
-      else delta = '与上周持平';
-    }
-    $('mKpi').innerHTML =
-      '<div class="kpi-card"><div class="kpi-label">本周花费</div><div class="kpi-value">¥' + s.weekSpend + '</div><div class="kpi-foot">' + delta + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">本周打卡</div><div class="kpi-value">' + s.weekMeals + '<small>餐</small></div><div class="kpi-foot">均价 ¥' + s.avgPrice + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">连续打卡</div><div class="kpi-value">' + s.streak + '<small>天</small></div><div class="kpi-foot">最长记录保持中</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">已探点位</div><div class="kpi-value">' + s.visitedIds.length + '<small>/ ' + s.totalPoints + '</small></div><div class="kpi-foot">点亮全部算毕业</div></div>';
-
-    Charts.trend($('mTrend'), s.trend);
-    Charts.radar($('mRadar'), s.radar);
-    Charts.rank($('mRank'), s.rank);
-    Charts.coverage($('mCoverage'), D.CANTEENS, s.visitedIds, s.totalPoints);
   }
 
   /* ---------------- 广场 ---------------- */
-  function renderSquareFilters() {
-    const items = [{ id: 'all', label: '全部' }];
-    D.CANTEENS.forEach(function (c) {
-      items.push({ id: c.id, label: c.short });
-    });
-    items.push({ id: 'high', label: '高分 4.5+' });
-    $('sqFilters').innerHTML = items.map(function (it) {
-      const active = state.sqFilter === it.id ? ' active' : '';
-      return '<button class="chip' + active + '" type="button" data-filter="' + it.id + '">' + it.label + '</button>';
+  function renderSquare() {
+    const all = A.posts();
+    let list = all;
+    if (sqFilter === 'high') list = list.filter(function (p) { return p.rating >= 4; });
+    if (sqFilter === 'mine') list = list.filter(function (p) { return p.mine; });
+    $('squareCount').textContent = list.length ? list.length + ' 条' : '';
+    $('squareTip').textContent = A.isLoggedIn()
+      ? (sqFilter === 'mine' ? '这里是你同步到广场的帖子。' : '把打卡同步到广场，就会出现在这里。')
+      : '游客可以围观；登录后才能把打卡同步到广场。';
+    const node = $('postList');
+    if (!list.length) {
+      node.innerHTML = '<div class="empty-state"><strong>' + (sqFilter === 'mine' ? '你还没发过帖子' : '广场还空着') + '</strong>' +
+        '<p>' + (sqFilter === 'mine' ? '打卡时打开「同步到广场」，帖子就会出现在这里。' : '第一条干饭帖，等你来写。') + '</p>' +
+        '<button class="btn btn-primary btn-sm" data-go="checkin" type="button">去打卡</button></div>';
+      return;
+    }
+    node.innerHTML = list.map(function (post) {
+      const dish = post.dishId ? D.dishOf(post.dishId) : null;
+      const canteen = post.canteenId ? D.canteenOf(post.canteenId) : null;
+      const dishName = post.dishName || (dish && dish.name) || '一餐';
+      const canteenLabel = post.canteenName || (canteen && canteen.name) || '食堂';
+      const art = post.art || (dish && dish.art) || 'rice';
+      const priceText = post.price == null ? '未记价' : '¥' + post.price;
+      return '<article class="post-card" data-post="' + esc(post.id) + '" data-dish-id="' + esc(post.dishId || (dish && dish.id) || '') + '">' +
+        '<div class="post-top"><span class="avatar">' + esc(post.avatar) + '</span>' +
+        '<span class="post-author">' + esc(post.author) + '</span>' +
+        '<span class="post-time">' + esc(post.time) + '</span></div>' +
+        '<div class="post-art">' + artHTML(art) + '</div>' +
+        '<p class="post-note">' + esc(post.note) + '</p>' +
+        '<div class="post-foot"><span>' + esc(canteenLabel) + ' · ' + esc(dishName) + '</span>' +
+        D.starsHTML(post.rating) + '<span>' + priceText + '</span>' +
+        (post.mine ? '<button class="post-del" data-del-post="' + esc(post.id) + '" type="button">删除</button>' : '') +
+        '<span class="mini-stamp" style="margin-left:auto">' + (post.remoteId ? '广场' : '本机') + '</span>' +
+        '</div></article>';
     }).join('');
   }
 
-  function squareList() {
-    return D.POSTS.filter(function (p) {
-      if (state.sqFilter === 'all') return true;
-      if (state.sqFilter === 'high') return p.rating >= 5;
-      return p.canteenId === state.sqFilter;
-    });
+  /* ---------------- 打卡 ---------------- */
+  function canteenChips() {
+    return A.canteens().map(function (canteen) {
+      const active = CHECKIN.canteenId === canteen.id;
+      return '<button class="chip' + (active ? ' active' : '') + '" data-canteen="' + esc(canteen.id) + '" type="button">' +
+        '<span class="dot"></span>' + esc(canteen.name) +
+        (canteen.area ? '<span class="sub">' + esc(canteen.area) + '</span>' : '') +
+        '</button>';
+    }).join('');
   }
 
-  function postCardHTML(p) {
-    const liked = !!state.liked[p.id];
-    const dish = D.dishOf(p.dishId);
-    const art = dish ? dish.art : 'rice';
-    return (
-      '<article class="post-card">' +
-        '<div class="post-top">' +
-          '<span class="avatar">' + p.avatar + '</span>' +
-          '<div><div class="post-author">' + p.author + '</div>' +
-          '<div class="post-time">' + canteenName(p.canteenId) + ' · ' + p.time + '</div></div>' +
-          '<span class="post-time">' + D.starsHTML(p.rating) + '</span>' +
-        '</div>' +
-        '<div class="post-art">' + D.foodArt(art) + '</div>' +
-        '<p class="post-note">' + p.note + '</p>' +
-        '<div class="post-foot">' +
-          '<span>¥' + p.price + '</span>' +
-          '<span>' + (dish ? '#' + dish.tags.join(' #') : '') + '</span>' +
-          '<button class="like-btn' + (liked ? ' liked' : '') + '" type="button" data-like="' + p.id + '">' +
-            '<svg viewBox="0 0 24 24" fill="' + (liked ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.4-7-9.3A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 7 3.7C19 15.6 12 20 12 20z"/></svg>' +
-            '<span>' + (p.likes + (liked ? 1 : 0)) + '</span>' +
-          '</button>' +
-        '</div>' +
-      '</article>'
-    );
+  function syncState() {
+    return !!(A.isLoggedIn() && CHECKIN.sync);
   }
 
-  function renderPosts() {
-    const list = squareList();
-    $('squareCount').textContent = list.length + ' 条新鲜干饭';
-    if (!list.length) {
-      $('postList').innerHTML = '<div class="paper-panel" style="text-align:center;padding:24px;"><p class="hint">这个点位还没有人发帖，等你来开张。</p></div>';
+  function renderCheckin() {
+    const canteens = A.canteens();
+    const empty = !canteens.length || !A.dishes().length;
+    $('catalogEmpty').hidden = !empty;
+    $('checkinForm').hidden = empty;
+    if (empty) {
+      $('checkinTip').textContent = '管理员导入食堂与菜品后，就能开始打卡。';
       return;
     }
-    $('postList').innerHTML = list.map(postCardHTML).join('');
+    if (!canteens.some(function (c) { return c.id === CHECKIN.canteenId; })) {
+      CHECKIN.canteenId = canteens[0].id;
+    }
+    if (A.isLoggedIn() && !CHECKIN.syncInit) {
+      CHECKIN.sync = !!mineSettings().sync;
+      CHECKIN.syncInit = true;
+    }
+    if (!A.isLoggedIn()) CHECKIN.syncInit = false;
+    $('canteenChips').innerHTML = canteenChips();
+    $('dishNameInput').value = CHECKIN.dishName;
+    $('priceInput').value = CHECKIN.price == null ? '' : CHECKIN.price;
+    $('noteInput').value = CHECKIN.note;
+    $('starRow').querySelectorAll('button').forEach(function (button) {
+      button.classList.toggle('on', Number(button.dataset.star) <= CHECKIN.rating);
+    });
+    $('queueChips').querySelectorAll('.chip').forEach(function (chip) {
+      const value = chip.dataset.queue === '' ? null : Number(chip.dataset.queue);
+      chip.classList.toggle('active', value === CHECKIN.queue);
+    });
+    renderArtOptions();
+    renderSyncToggle();
+    renderDishMeta();
+    $('submitHint').textContent = A.isLoggedIn()
+      ? '提交后会同步到云端手账。'
+      : '提交后先保存在本机，登录后自动补传。';
+  }
+
+  function renderSyncToggle() {
+    const toggle = $('syncToggle');
+    const on = syncState();
+    toggle.classList.toggle('on', on);
+    toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    toggle.disabled = !A.isLoggedIn();
+    $('syncHint').textContent = A.isLoggedIn()
+      ? (on ? '会以帖子出现在广场' : '只是在手账里留一笔')
+      : '游客不可上广场，登录后可关闭';
+  }
+
+  function renderArtOptions() {
+    $('artOptions').innerHTML = ART_OPTIONS.map(function (option) {
+      const active = (option.kind || '') === (currentArt || '');
+      return '<button class="art-opt' + (active ? ' active' : '') + '" data-art="' + option.kind + '" type="button" title="' + option.label + '">' +
+        artHTML(option.kind || 'rice') + '</button>';
+    }).join('');
+  }
+
+  function currentDish() {
+    if (CHECKIN.dishId) return D.dishOf(CHECKIN.dishId);
+    if (!CHECKIN.dishName) return null;
+    return A.dishes().filter(function (dish) {
+      return dish.canteenId === CHECKIN.canteenId && dish.name === CHECKIN.dishName;
+    })[0] || null;
+  }
+
+  function renderDishMeta() {
+    const dish = currentDish();
+    const node = $('dishMeta');
+    if (!dish) {
+      node.textContent = '没收录的菜也可以直接写，登录后会自动补进图鉴。';
+      return;
+    }
+    const stall = dish.stall ? dish.stall + ' · ' : '';
+    const price = dish.referencePrice ? '参考 ' + dish.referencePrice : (dish.price != null ? '参考 ¥' + dish.price : '');
+    node.textContent = stall + price + (dish.flavor ? ' · ' + dish.flavor : '');
+  }
+
+  function suggestDishes(force) {
+    const query = CHECKIN.dishName.trim();
+    const box = $('dishSuggest');
+    if (!query && !force) {
+      box.hidden = true;
+      return;
+    }
+    let list = A.dishes().filter(function (dish) {
+      return dish.canteenId === CHECKIN.canteenId && (!query || dish.name.indexOf(query) >= 0);
+    });
+    list = list.slice(0, 8);
+    if (!list.length) {
+      box.hidden = true;
+      return;
+    }
+    box.innerHTML = list.map(function (dish) {
+      return '<button class="suggest-item" data-dish="' + esc(dish.id) + '" type="button">' +
+        '<strong>' + esc(dish.name) + '</strong>' +
+        '<em>' + esc(dish.stall || '') + '</em>' +
+        '<span class="sg-price">' + (dish.price != null ? '¥' + dish.price : (dish.referencePrice || '')) + '</span>' +
+        '</button>';
+    }).join('');
+    box.hidden = false;
+  }
+
+  function selectDish(dish) {
+    CHECKIN.dishId = dish.id;
+    CHECKIN.dishName = dish.name;
+    CHECKIN.art = dish.art || CHECKIN.art;
+    $('dishNameInput').value = dish.name;
+    $('dishSuggest').hidden = true;
+    if (CHECKIN.price == null && dish.price != null) {
+      CHECKIN.price = dish.price;
+      $('priceInput').value = dish.price;
+    }
+    currentArt = dish.art || currentArt;
+    renderArtOptions();
+    renderDishMeta();
+  }
+
+  async function submitCheckin(event) {
+    event.preventDefault();
+    const dishName = $('dishNameInput').value.trim();
+    if (!CHECKIN.canteenId) { toast('先选一个食堂'); return; }
+    if (!dishName) { toast('写下吃了什么'); $('dishNameInput').focus(); return; }
+    const priceValue = $('priceInput').value;
+    const price = priceValue === '' ? null : Math.max(0, Number(priceValue));
+    const button = $('submitBtn');
+    button.disabled = true;
+    try {
+      const result = await A.addCheckin({
+        canteenId: CHECKIN.canteenId,
+        dishId: CHECKIN.dishId,
+        dishName: dishName,
+        price: price,
+        rating: CHECKIN.rating,
+        queue: CHECKIN.queue,
+        note: $('noteInput').value.trim(),
+        art: currentArt,
+        syncPost: syncState()
+      });
+      const record = result.record || {};
+      if (result.queued && record.error) toast('已存本机，稍后重试：' + record.error);
+      else if (result.queued) toast('已存本机，登录后自动补传');
+      else toast(syncState() ? '已贴进手账，并同步到广场' : '已贴进我的手账');
+      resetCheckin(true);
+      switchTab('home');
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function resetCheckin(keepCanteen) {
+    CHECKIN.dishId = null;
+    CHECKIN.dishName = '';
+    CHECKIN.price = null;
+    CHECKIN.queue = null;
+    CHECKIN.note = '';
+    CHECKIN.art = '';
+    CHECKIN.rating = 4;
+    CHECKIN.sync = A.isLoggedIn() ? !!mineSettings().sync : false;
+    CHECKIN.syncInit = true;
+    currentArt = '';
+    if (!keepCanteen) CHECKIN.canteenId = null;
+    $('dishNameInput').value = '';
+    $('priceInput').value = '';
+    $('noteInput').value = '';
+    $('dishSuggest').hidden = true;
+    renderCheckin();
+  }
+
+  function startCheckinWithDish(dish) {
+    if (!dish) return;
+    CHECKIN.canteenId = dish.canteenId;
+    CHECKIN.dishId = dish.id;
+    CHECKIN.dishName = dish.name;
+    CHECKIN.price = dish.price;
+    CHECKIN.art = dish.art || '';
+    currentArt = dish.art || '';
+    switchTab('checkin');
+    renderCheckin();
+  }
+
+  /* ---------------- 图鉴 ---------------- */
+  function collectionCard(item) {
+    const canteen = item.canteen;
+    const stampClass = 'canteen-stamp' + (item.stamp ? ' on' : '') + (item.graduated ? ' grad' : '');
+    const stampText = item.graduated ? '已毕业' : (item.stamp ? '已盖章' : '未盖章');
+    const percent = item.total ? Math.round((item.lit / item.total) * 100) : 0;
+    const remain = Math.max(0, item.need - item.lit);
+    const stalls = item.stalls.map(function (stall) {
+      const lit = stall.dishes.filter(function (d) { return d.lit; }).length;
+      return '<div class="stall-block"><div class="stall-title"><b>' + esc(stall.name) + '</b>' +
+        '<span>' + lit + ' / ' + stall.dishes.length + '</span></div><div class="dish-grid">' +
+        stall.dishes.map(function (entry) {
+          const dish = entry.dish;
+          return '<div class="dish-cell' + (entry.lit ? ' lit' : '') + '" title="' + esc(dish.name) + (entry.lit ? ' · 已点亮' : ' · 还没吃') + '">' +
+            (entry.lit ? '<span class="dish-cell-check">✓</span>' : '') +
+            '<div class="dish-cell-art">' + artHTML(dish.art) + '</div>' +
+            '<span class="dish-cell-name">' + esc(dish.name) + '</span>' +
+            '<span class="dish-cell-note">' + (entry.lit ? (dish.price != null ? '¥' + dish.price : '已点亮') : '未点亮') + '</span>' +
+            '</div>';
+        }).join('') +
+        '</div></div>';
+    }).join('');
+    return '<article class="canteen-card' + (item.graduated ? ' graduated' : '') + '">' +
+      '<div class="canteen-top"><div class="canteen-name"><h3>' + esc(canteen.name) + '</h3>' +
+      '<p>' + esc(canteen.area || '校区未填') + ' · ' + item.total + ' 道菜</p></div>' +
+      '<span class="' + stampClass + '">' + stampText + '</span></div>' +
+      '<div class="canteen-meta"><span>点亮 <b>' + item.lit + '</b> / ' + item.total + '</span>' +
+      '<span>毕业需 <b>' + item.need + '</b> 道</span>' +
+      '<span>' + (item.graduated ? '已完成' : '还差 ' + remain + ' 道') + '</span></div>' +
+      '<div class="canteen-bar"><i style="width:' + percent + '%"></i></div>' +
+      '<div class="canteen-hint"><span>点亮率 ' + percent + '%</span><span>' + (item.stamp ? '已留下印章' : '吃一道就能盖章') + '</span></div>' +
+      stalls + '</article>';
+  }
+
+  function renderCollection() {
+    const overview = A.overview();
+    const title = overview.title;
+    $('titleCard').innerHTML =
+      '<p class="title-eyebrow">MY CANTEEN ATLAS</p>' +
+      '<h3 class="title-name">' + esc(title.name) + '<span class="seal">' + overview.stamped + '/' + overview.canteenTotal + '</span></h3>' +
+      '<p class="title-next">' + esc(title.nextLabel) + '</p>' +
+      '<div class="title-progress"><div class="progress-track"><div class="progress-fill" style="width:' + overview.progress + '%"></div></div>' +
+      '<div class="progress-meta"><span>全图鉴点亮 ' + overview.dishLit + ' / ' + overview.dishTotal + ' 道</span><span>' + overview.progress + '%</span></div></div>';
+
+    $('collectionKpi').innerHTML =
+      kpiCard(overview.stamped + '/' + overview.canteenTotal, '已盖章食堂', '') +
+      kpiCard(overview.graduated, '已毕业食堂', '') +
+      kpiCard(overview.dishLit, '已点亮菜品', '共 ' + overview.dishTotal) +
+      kpiCard(overview.progress + '%', '图鉴进度', '');
+
+    const items = A.collection();
+    const list = items.filter(function (item) {
+      if (collectionFilter === 'stamped') return item.stamp;
+      if (collectionFilter === 'graduated') return item.graduated;
+      if (collectionFilter === 'empty') return !item.stamp;
+      return true;
+    });
+    const node = $('collectionList');
+    if (!items.length) {
+      node.innerHTML = '<div class="empty-state"><strong>图鉴还没开始</strong><p>管理员导入食堂与菜品后，这里会自动长出收集册。</p>' +
+        '<a class="btn btn-ghost btn-sm" href="../admin/index.html">打开管理台</a></div>';
+      return;
+    }
+    if (!list.length) {
+      node.innerHTML = '<div class="empty-state"><strong>这个筛选下没有食堂</strong><p>换个筛选看看，或者先去打卡点亮。</p></div>';
+      return;
+    }
+    node.innerHTML = list.map(collectionCard).join('');
+  }
+
+  function kpiCard(value, label, note) {
+    return '<div class="stat-card"><div class="stat-label">' + esc(label) + '</div>' +
+      '<div class="stat-value">' + esc(value) + (note ? '<small>' + esc(note) + '</small>' : '') + '</div></div>';
+  }
+
+  /* ---------------- 我的 ---------------- */
+  function mineSettings() {
+    try {
+      return JSON.parse(localStorage.getItem('tdgf.mine.settings') || '{}');
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveMineSettings(value) {
+    try { localStorage.setItem('tdgf.mine.settings', JSON.stringify(value)); } catch (e) { /* ignore */ }
+  }
+
+  function authCard() {
+    const register = authMode === 'register';
+    return '<div class="auth-card">' +
+      '<h3 class="hand">' + (register ? '注册一个干饭号' : '登录干饭号') + '</h3>' +
+      '<p>登录后手账会存到云端，游客期间的打卡会自动补传。</p>' +
+      '<div class="auth-tabs">' +
+      '<button class="chip' + (register ? '' : ' active') + '" data-auth="login" type="button">登录</button>' +
+      '<button class="chip' + (register ? ' active' : '') + '" data-auth="register" type="button">注册</button>' +
+      '</div>' +
+      '<form class="auth-form" id="authForm" data-mode="' + (register ? 'register' : 'login') + '">' +
+      '<label class="form-field"><span>用户名</span><input id="authUsername" type="text" maxlength="32" placeholder="3-32 位字母、数字或下划线" required></label>' +
+      '<label class="form-field"><span>密码</span><input id="authPassword" type="password" maxlength="64" placeholder="至少 6 位" required></label>' +
+      (register ? '<label class="form-field"><span>昵称</span><input id="authNickname" type="text" maxlength="32" placeholder="显示在广场上的名字"></label>' : '') +
+      '<button class="btn btn-primary btn-block" type="submit">' + (register ? '注册并登录' : '登录') + '</button>' +
+      '<p class="auth-error" id="authError"></p>' +
+      '</form>' +
+      (A.pendingCount() ? '<p class="auth-hint">本机有 ' + A.pendingCount() + ' 条打卡等待补传。</p>' : '') +
+      '</div>';
+  }
+
+  function profileCard() {
+    const user = A.user() || {};
+    const overview = A.overview();
+    const nickname = user.nickname || user.username || '干饭人';
+    return '<div class="profile-card">' +
+      '<div class="profile-top"><span class="avatar profile-avatar">' + esc(nickname.slice(0, 1)) + '</span>' +
+      '<div class="profile-id"><h3 class="hand">' + esc(nickname) + '</h3>' +
+      '<p>@' + esc(user.username || '') + ' · ' + (user.role === 'ADMIN' ? '管理员' : '干饭人') + '</p>' +
+      '<span class="profile-tag">' + esc(overview.title.name) + '</span></div></div>' +
+      '<div class="profile-stats">' +
+      '<div><strong>' + overview.totalCheckins + '</strong><span>总打卡</span></div>' +
+      '<div><strong>' + overview.stamped + '</strong><span>已盖章</span></div>' +
+      '<div><strong>' + overview.graduated + '</strong><span>已毕业</span></div>' +
+      '</div>' +
+      '<div class="profile-actions"><button class="btn btn-ghost btn-sm" data-logout="1" type="button">退出登录</button></div>' +
+      '</div>';
+  }
+
+  function minePostsPanel() {
+    const posts = A.myPosts().slice(0, 3);
+    const rows = posts.length ? posts.map(function (post) {
+      return '<div class="mine-post"><div class="mine-post-art">' + artHTML(post.art) + '</div>' +
+        '<div class="mine-post-main"><strong>' + esc(post.dishName) + '</strong>' +
+        '<p>' + esc(post.note) + '</p></div>' +
+        '<div class="mine-post-side">' + esc(post.time) +
+        '<button class="mini-btn danger" data-del-post="' + esc(post.id) + '" type="button">删除</button></div></div>';
+    }).join('') : '<p class="hint">还没有同步到广场的帖子。</p>';
+    return '<div class="paper-panel mine-panel"><div class="panel-head-row"><h3 class="panel-title">我的帖子</h3>' +
+      '<button class="mini-btn" data-go-square="mine" type="button">去广场</button></div>' + rows + '</div>';
+  }
+
+  function renderMine() {
+    const node = $('mineContent');
+    if (!A.isLoggedIn()) {
+      const overview = A.overview();
+      node.innerHTML = authCard() +
+        '<div class="paper-panel mine-panel"><h3 class="panel-title">游客的干饭手账</h3>' +
+        '<p class="hint">本机已有 ' + overview.totalCheckins + ' 条打卡 · 盖章 ' + overview.stamped + ' 个食堂 · 图鉴点亮 ' + overview.dishLit + ' 道。</p>' +
+        '<div class="setting-row"><div><strong>填充示例手账</strong><span>仅写入本机，方便预览效果</span></div>' +
+        '<button class="mini-btn" data-sample="1" type="button">填充</button></div>' +
+        '<div class="setting-row"><div><strong>清除本地手账</strong><span>只删本机记录，不影响云端</span></div>' +
+        '<button class="mini-btn danger" data-clear-local="1" type="button">清除</button></div>' +
+        (A.mode() === 'mock' ? '<p class="auth-hint">当前未连接服务端，正在使用离线示例数据。</p>' : '') +
+        '</div>';
+      return;
+    }
+
+    const overview = A.overview();
+    const settings = mineSettings();
+    node.innerHTML = profileCard() +
+      '<div class="kpi-grid">' +
+      '<div class="kpi-box"><b>' + overview.weekMeals + '</b><span>本周打卡</span></div>' +
+      '<div class="kpi-box"><b>' + overview.weekSpend + '</b><span>本周花费<em>元</em></span></div>' +
+      '<div class="kpi-box"><b>' + overview.streak + '</b><span>连续天数<em>天</em></span></div>' +
+      '<div class="kpi-box"><b>' + overview.stamped + '<em>/' + overview.canteenTotal + '</em></b><span>已盖章食堂</span></div>' +
+      '</div>' +
+      '<div class="paper-panel m-panel"><h3 class="panel-title">近 7 天花费</h3>' +
+      '<p class="panel-sub">单位：元 · 每天吃了多少</p><div class="chart" id="mineTrend"></div></div>' +
+      '<div class="paper-panel m-panel"><h3 class="panel-title">口味雷达</h3>' +
+      '<p class="panel-sub">按菜品标签估算</p><div id="mineRadar"></div></div>' +
+      '<div class="paper-panel m-panel"><h3 class="panel-title">食堂性价比榜</h3>' +
+      '<p class="panel-sub">评分 × 均价，手打分数</p><div id="mineRank"></div></div>' +
+      '<div class="paper-panel m-panel"><h3 class="panel-title">探店足迹</h3>' +
+      '<p class="panel-sub">点亮一个食堂任意一道菜即可盖章</p><div id="mineCoverage"></div>' +
+      '<p class="hint" style="margin:8px 0 0">已毕业 ' + overview.graduated + ' 个食堂 · 全图鉴点亮 ' + overview.dishLit + ' / ' + overview.dishTotal + ' 道</p></div>' +
+      minePostsPanel() +
+      '<div class="paper-panel mine-panel"><h3 class="panel-title">设置</h3>' +
+      '<div class="setting-row"><div><strong>打卡提醒</strong><span>每天饭点提醒记一餐</span></div>' +
+      '<button class="switch' + (settings.remind !== false ? ' on' : '') + '" data-setting="remind" type="button" aria-pressed="' + (settings.remind !== false) + '"><i></i></button></div>' +
+      '<div class="setting-row"><div><strong>默认同步广场</strong><span>打卡时自动打开同步开关</span></div>' +
+      '<button class="switch' + (settings.sync ? ' on' : '') + '" data-setting="sync" type="button" aria-pressed="' + (!!settings.sync) + '"><i></i></button></div>' +
+      '<div class="setting-row"><div><strong>管理台</strong><span>导入食堂、维护菜品</span></div>' +
+      '<a class="mini-btn" href="../admin/index.html">打开</a></div>' +
+      '<button class="mine-link danger" data-clear-local="1" type="button"><span>清除本机缓存</span><em>不影响云端</em></button>' +
+      '</div>';
+
+    drawMineCharts(overview);
+  }
+
+  function drawMineCharts(overview) {
+    if (window.Charts) {
+      window.Charts.trend($('mineTrend'), overview.trend);
+      window.Charts.radar($('mineRadar'), overview.radar);
+      window.Charts.rank($('mineRank'), overview.rank, 4);
+      window.Charts.coverage($('mineCoverage'), A.canteens(), overview.visitedIds, A.canteens().length);
+    }
+  }
+
+  async function handleAuthSubmit(form) {
+    const username = $('authUsername').value.trim();
+    const password = $('authPassword').value;
+    const nickname = $('authNickname') ? $('authNickname').value.trim() : '';
+    const error = $('authError');
+    error.textContent = '';
+    if (!username || !password) { error.textContent = '请填写用户名和密码'; return; }
+    const pending = A.pendingCount();
+    try {
+      if (form.dataset.mode === 'register') await A.register(username, password, nickname);
+      else await A.login(username, password);
+      authMode = 'login';
+      renderAll();
+      toast(pending ? '登录成功，已补传 ' + pending + ' 条本地打卡' : '登录成功');
+    } catch (e) {
+      error.textContent = e.message;
+    }
   }
 
   /* ---------------- 抽签 ---------------- */
-  let spinTimer = null;
-  let spinStop = null;
-
-  function randomDish() {
-    return D.DISHES[Math.floor(Math.random() * D.DISHES.length)];
-  }
-
-  function renderSlot(dish) {
-    const c = D.canteenOf(dish.canteenId);
-    $('slotArt').innerHTML = D.foodArt(dish.art);
-    $('slotName').textContent = dish.name;
-    $('slotSub').textContent = (c ? c.name : '') + ' · ¥' + dish.price;
-  }
-
-  function stopSpin() {
-    if (spinTimer) {
-      clearInterval(spinTimer);
-      spinTimer = null;
+  function openDraw() {
+    if (!A.dishes().length) {
+      toast('还没有菜品，先让管理员导入清单');
+      return;
     }
-    if (spinStop) {
-      clearTimeout(spinStop);
-      spinStop = null;
-    }
-    $('slotBox').classList.remove('spinning');
-  }
-
-  function startSpin() {
-    stopSpin();
-    state.drawPick = null;
+    $('drawOverlay').classList.add('show');
+    $('drawOverlay').setAttribute('aria-hidden', 'false');
     $('drawGo').disabled = true;
     $('slotBox').classList.add('spinning');
     $('drawHint').textContent = '命运正在滚动，三秒决定午饭。';
-    let tick = 0;
-    spinTimer = setInterval(function () {
-      const dish = randomDish();
-      const c = D.canteenOf(dish.canteenId);
+    let ticks = 0;
+    clearInterval(drawTimer);
+    drawTimer = setInterval(function () {
+      const dish = A.dishes()[Math.floor(Math.random() * A.dishes().length)];
+      const canteen = D.canteenOf(dish.canteenId);
+      $('slotArt').innerHTML = artHTML(dish.art);
       $('slotName').textContent = dish.name;
-      $('slotSub').textContent = c ? c.name : '';
-      if (tick % 3 === 0) $('slotArt').innerHTML = D.foodArt(dish.art);
-      tick++;
-    }, 80);
-    spinStop = setTimeout(function () {
-      stopSpin();
-      const dish = randomDish();
-      state.drawPick = dish;
-      renderSlot(dish);
-      $('drawGo').disabled = false;
-      $('drawHint').textContent = '抽到了！合不合口味，就看今天。';
-    }, 1500);
-  }
-
-  function openDraw() {
-    $('drawOverlay').classList.add('show');
-    $('drawOverlay').setAttribute('aria-hidden', 'false');
-    startSpin();
+      $('slotSub').textContent = canteen ? canteen.name : '';
+      ticks++;
+      if (ticks > 14) {
+        clearInterval(drawTimer);
+        drawPick = dish;
+        $('slotBox').classList.remove('spinning');
+        $('drawGo').disabled = false;
+        $('drawHint').textContent = '就它了。今天别再纠结。';
+      }
+    }, 90);
   }
 
   function closeDraw() {
-    stopSpin();
+    clearInterval(drawTimer);
+    drawPick = null;
     $('drawOverlay').classList.remove('show');
     $('drawOverlay').setAttribute('aria-hidden', 'true');
   }
 
-  function bindDraw() {
+  /* ---------------- Tab ---------------- */
+  function switchTab(name) {
+    currentTab = name;
+    $$('.m-tab').forEach(function (tab) {
+      tab.classList.toggle('active', tab.dataset.tab === name);
+    });
+    $$('.view').forEach(function (view) {
+      view.classList.toggle('active', view.id === 'view-' + name);
+    });
+    $('mMain').scrollTop = 0;
+    if (window.scrollTo) window.scrollTo(0, 0);
+    if (name === 'home') renderHome();
+    if (name === 'square') renderSquare();
+    if (name === 'checkin') renderCheckin();
+    if (name === 'collection') renderCollection();
+    if (name === 'mine') renderMine();
+    $('dishSuggest').hidden = true;
+  }
+
+  function renderAll() {
+    renderHome();
+    renderSquare();
+    renderCheckin();
+    renderCollection();
+    renderMine();
+  }
+
+  /* ---------------- 事件 ---------------- */
+  function bind() {
+    $('mTabs').addEventListener('click', function (event) {
+      const tab = event.target.closest('.m-tab');
+      if (tab) switchTab(tab.dataset.tab);
+    });
+
+    $('homeFilters').addEventListener('click', function (event) {
+      const chip = event.target.closest('.chip');
+      if (!chip) return;
+      homeRange = chip.dataset.range;
+      $$('.chip', $('homeFilters')).forEach(function (item) { item.classList.toggle('active', item === chip); });
+      renderHome();
+    });
+
+    $('sqFilters').addEventListener('click', function (event) {
+      const chip = event.target.closest('.chip');
+      if (!chip) return;
+      sqFilter = chip.dataset.filter;
+      $$('.chip', $('sqFilters')).forEach(function (item) { item.classList.toggle('active', item === chip); });
+      renderSquare();
+    });
+
+    $('collectionFilters').addEventListener('click', function (event) {
+      const chip = event.target.closest('.chip');
+      if (!chip) return;
+      collectionFilter = chip.dataset.col;
+      $$('.chip', $('collectionFilters')).forEach(function (item) { item.classList.toggle('active', item === chip); });
+      renderCollection();
+    });
+
+    document.addEventListener('click', function (event) {
+      const go = event.target.closest('[data-go]');
+      if (go) {
+        if (go.dataset.go === 'checkin') switchTab('checkin');
+        else if (go.dataset.go === 'mine') switchTab('mine');
+        return;
+      }
+      const sample = event.target.closest('[data-sample]');
+      if (sample) {
+        A.fillSample();
+        renderAll();
+        toast('已填充示例手账');
+        return;
+      }
+      const clear = event.target.closest('[data-clear-local]');
+      if (clear) {
+        if (!window.confirm('确定清除本机手账吗？云端记录不受影响。')) return;
+        A.clearLocal();
+        renderAll();
+        toast('已清除本机手账');
+        return;
+      }
+      const goSquare = event.target.closest('[data-go-square]');
+      if (goSquare) {
+        sqFilter = goSquare.dataset.goSquare;
+        $$('.chip', $('sqFilters')).forEach(function (item) { item.classList.toggle('active', item.dataset.filter === sqFilter); });
+        switchTab('square');
+        return;
+      }
+      if (!event.target.closest('.suggest-wrap')) $('dishSuggest').hidden = true;
+    });
+
+    $('recordList').addEventListener('click', async function (event) {
+      const del = event.target.closest('[data-del-record]');
+      if (!del) return;
+      const record = A.records().filter(function (r) { return r.id === del.dataset.delRecord; })[0];
+      if (!record) return;
+      if (!window.confirm('删除这条打卡？')) return;
+      try {
+        await A.deleteCheckin(record);
+        renderAll();
+        toast('已删除');
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+
+    $('postList').addEventListener('click', async function (event) {
+      const del = event.target.closest('[data-del-post]');
+      if (del) {
+        if (!window.confirm('删除这条广场帖子？')) return;
+        try {
+          const post = A.posts().filter(function (p) { return p.id === del.dataset.delPost; })[0];
+          await A.deleteMyPost(post);
+          renderAll();
+          toast('帖子已删除');
+        } catch (e) {
+          toast(e.message);
+        }
+        return;
+      }
+      const card = event.target.closest('[data-post]');
+      if (card) {
+        const dishId = card.dataset.dishId;
+        if (dishId) {
+          const dish = D.dishOf(dishId);
+          if (dish) startCheckinWithDish(dish);
+          return;
+        }
+        const post = A.posts().filter(function (p) { return p.id === card.dataset.post; })[0];
+        if (post) {
+          const dish = A.dishes().filter(function (d) { return d.name === post.dishName; })[0];
+          if (dish) startCheckinWithDish(dish);
+        }
+      }
+    });
+
+    $('canteenChips').addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-canteen]');
+      if (!chip) return;
+      CHECKIN.canteenId = chip.dataset.canteen;
+      CHECKIN.dishId = null;
+      renderCheckin();
+    });
+
+    $('dishNameInput').addEventListener('input', function (event) {
+      CHECKIN.dishName = event.target.value;
+      CHECKIN.dishId = null;
+      renderDishMeta();
+      suggestDishes();
+    });
+    $('dishNameInput').addEventListener('focus', function () {
+      suggestDishes(true);
+    });
+
+    $('dishSuggest').addEventListener('click', function (event) {
+      const button = event.target.closest('[data-dish]');
+      if (!button) return;
+      const dish = D.dishOf(button.dataset.dish);
+      if (dish) selectDish(dish);
+    });
+
+    $('starRow').addEventListener('click', function (event) {
+      const button = event.target.closest('[data-star]');
+      if (!button) return;
+      CHECKIN.rating = Number(button.dataset.star);
+      $$('button', $('starRow')).forEach(function (item) {
+        item.classList.toggle('on', Number(item.dataset.star) <= CHECKIN.rating);
+      });
+    });
+
+    $('queueChips').addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-queue]');
+      if (!chip) return;
+      CHECKIN.queue = chip.dataset.queue === '' ? null : Number(chip.dataset.queue);
+      $$('.chip', $('queueChips')).forEach(function (item) { item.classList.toggle('active', item === chip); });
+    });
+
+    $('artOptions').addEventListener('click', function (event) {
+      const button = event.target.closest('[data-art]');
+      if (!button) return;
+      currentArt = button.dataset.art;
+      CHECKIN.art = currentArt;
+      renderArtOptions();
+    });
+
+    $('syncToggle').addEventListener('click', function () {
+      if (!A.isLoggedIn()) { toast('登录后才能同步到广场'); return; }
+      CHECKIN.sync = !syncState();
+      renderSyncToggle();
+    });
+
+    $('priceMinus').addEventListener('click', function () {
+      const value = Number($('priceInput').value || 0);
+      $('priceInput').value = Math.max(0, value - 1);
+      CHECKIN.price = Number($('priceInput').value);
+    });
+    $('pricePlus').addEventListener('click', function () {
+      const value = Number($('priceInput').value || 0);
+      $('priceInput').value = value + 1;
+      CHECKIN.price = Number($('priceInput').value);
+    });
+    $('priceInput').addEventListener('input', function (event) {
+      CHECKIN.price = event.target.value === '' ? null : Math.max(0, Number(event.target.value));
+    });
+    $('noteInput').addEventListener('input', function (event) {
+      CHECKIN.note = event.target.value;
+    });
+
+    $('checkinForm').addEventListener('submit', submitCheckin);
+
+    $('mineContent').addEventListener('submit', function (event) {
+      if (event.target && event.target.id === 'authForm') {
+        event.preventDefault();
+        handleAuthSubmit(event.target);
+      }
+    });
+
+    $('mineContent').addEventListener('click', async function (event) {
+      const auth = event.target.closest('[data-auth]');
+      if (auth) {
+        authMode = auth.dataset.auth;
+        renderMine();
+        return;
+      }
+      const logout = event.target.closest('[data-logout]');
+      if (logout) {
+        A.logout();
+        renderAll();
+        toast('已退出登录');
+        return;
+      }
+      const setting = event.target.closest('[data-setting]');
+      if (setting) {
+        const settings = mineSettings();
+        const key = setting.dataset.setting;
+        const current = key === 'remind' ? settings.remind !== false : !!settings.sync;
+        settings[key] = !current;
+        saveMineSettings(settings);
+        CHECKIN.syncInit = false;
+        renderMine();
+        toast('设置已保存');
+        return;
+      }
+      const delPost = event.target.closest('[data-del-post]');
+      if (delPost) {
+        if (!window.confirm('删除这条广场帖子？')) return;
+        try {
+          const post = A.posts().filter(function (p) { return p.id === delPost.dataset.delPost; })[0];
+          await A.deleteMyPost(post);
+          renderAll();
+          toast('帖子已删除');
+        } catch (e) {
+          toast(e.message);
+        }
+      }
+    });
+
     $('drawBtn').addEventListener('click', openDraw);
-    $('drawAgain').addEventListener('click', startSpin);
+    $('drawAgain').addEventListener('click', openDraw);
     $('drawClose').addEventListener('click', closeDraw);
-    $('drawOverlay').addEventListener('click', function (e) {
-      if (e.target === $('drawOverlay')) closeDraw();
+    $('drawOverlay').addEventListener('click', function (event) {
+      if (event.target === $('drawOverlay')) closeDraw();
     });
     $('drawGo').addEventListener('click', function () {
-      if (!state.drawPick) return;
-      prefillForm(state.drawPick);
+      const dish = drawPick;
       closeDraw();
-      switchTab('checkin', true);
-      toast('已填好，补个评分就能贴');
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeDraw();
+      if (dish) startCheckinWithDish(dish);
     });
   }
 
-  /* ---------------- 视图切换 ---------------- */
-  function switchTab(tab, silent) {
-    state.tab = tab;
-    const views = { home: 'view-home', checkin: 'view-checkin', data: 'view-data', square: 'view-square' };
-    Object.keys(views).forEach(function (k) {
-      $(views[k]).classList.toggle('active', k === tab);
-    });
-    const tabs = $('mTabs').querySelectorAll('.m-tab');
-    for (let i = 0; i < tabs.length; i++) {
-      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === tab);
+  async function boot() {
+    await A.ready;
+    bind();
+    renderAll();
+    switchTab('home');
+    if (!A.online()) {
+      toast('未连接服务端，正在使用离线示例数据');
+    } else if (A.pendingCount() > 0) {
+      toast('有 ' + A.pendingCount() + ' 条打卡等待补传');
     }
-    if (tab === 'home') {
-      renderWeekStrip();
-      renderRecords();
-    }
-    if (tab === 'data') renderData();
-    if (tab === 'square') renderPosts();
-    if (!silent) scrollTop();
   }
 
-  /* ---------------- 初始化 ---------------- */
-  function bindTabs() {
-    $('mTabs').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-tab]');
-      if (!btn) return;
-      switchTab(btn.getAttribute('data-tab'));
-    });
-  }
-
-  function bindHomeFilters() {
-    $('homeFilters').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-range]');
-      if (!btn) return;
-      state.range = btn.getAttribute('data-range');
-      const chips = $('homeFilters').querySelectorAll('.chip');
-      for (let i = 0; i < chips.length; i++) chips[i].classList.toggle('active', chips[i] === btn);
-      renderRecords();
-    });
-  }
-
-  function bindSquare() {
-    $('sqFilters').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-filter]');
-      if (!btn) return;
-      state.sqFilter = btn.getAttribute('data-filter');
-      renderSquareFilters();
-      renderPosts();
-    });
-    $('postList').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-like]');
-      if (!btn) return;
-      const id = btn.getAttribute('data-like');
-      state.liked[id] = !state.liked[id];
-      renderPosts();
-    });
-  }
-
-  function bindReset() {
-    $('phone').querySelector('.m-mark').addEventListener('dblclick', function () {
-      state.records = D.Store.reset();
-      state.newId = null;
-      renderWeekStrip();
-      renderRecords();
-      renderData();
-      toast('示例手账已重置');
-    });
-  }
-
-  function init() {
-    renderWeekStrip();
-    renderRecords();
-    renderCanteenChips();
-    renderDishes();
-    renderStars();
-    renderQueue();
-    renderArtOptions();
-    syncPrice();
-    renderSquareFilters();
-    renderPosts();
-    bindCheckin();
-    bindTabs();
-    bindHomeFilters();
-    bindSquare();
-    bindDraw();
-    bindReset();
-
-    let resizeTimer = null;
-    window.addEventListener('resize', function () {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () {
-        if (state.tab === 'data') renderData();
-      }, 160);
-    });
-  }
-
-  init();
+  boot();
 })();

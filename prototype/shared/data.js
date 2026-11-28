@@ -7,87 +7,102 @@
 
   /* ---------------- 基础数据 ---------------- */
   const CANTEENS = [
-    { id: 'c1', name: '一食堂', short: '一食', area: '教学区', type: 'canteen', avgPrice: 14, walk: '3 分钟' },
-    { id: 'c2', name: '二食堂', short: '二食', area: '宿舍区', type: 'canteen', avgPrice: 12, walk: '5 分钟' },
-    { id: 'c3', name: '三食堂', short: '三食', area: '东区', type: 'canteen', avgPrice: 16, walk: '8 分钟' },
-    { id: 'c4', name: '清真餐厅', short: '清真', area: '民族餐厅', type: 'canteen', avgPrice: 15, walk: '6 分钟' },
-    { id: 'c5', name: '南门小吃街', short: '南门', area: '校外 · 南门', type: 'shop', avgPrice: 18, walk: '10 分钟' },
-    { id: 'c6', name: '北门奶茶街', short: '北门', area: '校外 · 北门', type: 'shop', avgPrice: 11, walk: '12 分钟' },
-    { id: 'c7', name: '教工餐厅', short: '教工', area: '西区', type: 'canteen', avgPrice: 20, walk: '7 分钟' }
+    { id: 'c1', name: '一食堂', short: '一食', area: '啬园校区', type: 'canteen', avgPrice: 12, walk: '3 分钟' },
+    { id: 'c2', name: '二食堂', short: '二食', area: '啬园校区', type: 'canteen', avgPrice: 15, walk: '5 分钟' },
+    { id: 'c3', name: '三食堂', short: '三食', area: '啬园校区', type: 'canteen', avgPrice: 16, walk: '8 分钟' },
+    { id: 'c4', name: '红石榴餐厅', short: '红石榴', area: '二食堂二楼', type: 'canteen', avgPrice: 20, walk: '6 分钟' },
+    { id: 'c5', name: '启秀食堂', short: '启秀', area: '启秀校区', type: 'canteen', avgPrice: 14, walk: '15 分钟' },
+    { id: 'c6', name: '启东食堂', short: '启东', area: '启东校区', type: 'canteen', avgPrice: 12, walk: '20 分钟' }
   ];
 
   const DISHES = [
-    { id: 'd01', canteenId: 'c1', name: '麻辣香锅', price: 16, tags: ['辣', '油'], art: 'wok' },
-    { id: 'd02', canteenId: 'c1', name: '黄焖鸡米饭', price: 15, tags: ['咸', '油'], art: 'rice' },
-    { id: 'd03', canteenId: 'c1', name: '番茄牛腩面', price: 13, tags: ['咸', '清淡'], art: 'noodle' },
-    { id: 'd04', canteenId: 'c2', name: '铁板炒饭', price: 12, tags: ['油', '咸'], art: 'rice' },
-    { id: 'd05', canteenId: 'c2', name: '兰州牛肉面', price: 12, tags: ['咸', '清淡'], art: 'noodle' },
-    { id: 'd06', canteenId: 'c2', name: '生煎包', price: 8, tags: ['油'], art: 'dumpling' },
-    { id: 'd07', canteenId: 'c3', name: '酸菜鱼', price: 18, tags: ['辣', '咸'], art: 'fish' },
-    { id: 'd08', canteenId: 'c3', name: '石锅拌饭', price: 15, tags: ['辣', '油'], art: 'rice' },
-    { id: 'd09', canteenId: 'c3', name: '银耳羹', price: 5, tags: ['甜', '清淡'], art: 'soup' },
-    { id: 'd10', canteenId: 'c4', name: '手抓饭', price: 16, tags: ['咸', '油'], art: 'rice' },
-    { id: 'd11', canteenId: 'c4', name: '大盘鸡拌面', price: 18, tags: ['辣', '咸'], art: 'noodle' },
-    { id: 'd12', canteenId: 'c4', name: '烤包子', price: 6, tags: ['咸', '油'], art: 'dumpling' },
-    { id: 'd13', canteenId: 'c5', name: '螺蛳粉', price: 15, tags: ['辣', '咸'], art: 'noodle' },
-    { id: 'd14', canteenId: 'c5', name: '烤冷面', price: 10, tags: ['甜', '咸'], art: 'pancake' },
-    { id: 'd15', canteenId: 'c5', name: '炸串', price: 12, tags: ['辣', '油'], art: 'skewer' },
-    { id: 'd16', canteenId: 'c6', name: '杨枝甘露', price: 12, tags: ['甜'], art: 'milk' },
-    { id: 'd17', canteenId: 'c6', name: '芋泥波波', price: 14, tags: ['甜'], art: 'milk' },
-    { id: 'd18', canteenId: 'c6', name: '柠檬茶', price: 9, tags: ['甜', '清淡'], art: 'milk' },
-    { id: 'd19', canteenId: 'c7', name: '红烧肉套餐', price: 20, tags: ['咸', '油'], art: 'rice' },
-    { id: 'd20', canteenId: 'c7', name: '砂锅粥', price: 18, tags: ['清淡', '咸'], art: 'soup' }
+    { id: 'd01', canteenId: 'c1', name: '鱼香肉丝面', price: 6, tags: ['咸', '油'], art: 'noodle' },
+    { id: 'd02', canteenId: 'c1', name: '生烫牛肉米线', price: 15, tags: ['咸', '清淡'], art: 'noodle' },
+    { id: 'd03', canteenId: 'c1', name: '鲜肉馄饨', price: 10, tags: ['咸', '清淡'], art: 'dumpling' },
+    { id: 'd04', canteenId: 'c1', name: '重庆小面', price: 10, tags: ['辣', '咸'], art: 'noodle' },
+    { id: 'd05', canteenId: 'c1', name: '陈超凡麻辣烫', price: 15, tags: ['辣', '油'], art: 'wok' },
+    { id: 'd06', canteenId: 'c1', name: '手擀面', price: 12, tags: ['咸', '清淡'], art: 'noodle' },
+    { id: 'd07', canteenId: 'c1', name: '肉夹馍', price: 8, tags: ['咸', '油'], art: 'pancake' },
+    { id: 'd08', canteenId: 'c1', name: '黄焖鸡米饭', price: 13, tags: ['咸', '油'], art: 'rice' },
+    { id: 'd09', canteenId: 'c1', name: '螺蛳粉+炸蛋', price: 12, tags: ['辣', '咸'], art: 'noodle' },
+    { id: 'd10', canteenId: 'c1', name: '水果捞', price: 12, tags: ['甜', '清淡'], art: 'milk' },
+    { id: 'd11', canteenId: 'c1', name: '脆皮年糕', price: 6, tags: ['甜', '油'], art: 'skewer' },
+    { id: 'd12', canteenId: 'c1', name: '烤盘饭', price: 14, tags: ['咸', '油'], art: 'rice' },
+    { id: 'd13', canteenId: 'c2', name: '招牌小笼包', price: 10, tags: ['咸', '油'], art: 'dumpling' },
+    { id: 'd14', canteenId: 'c2', name: '瓦香鸡米饭', price: 15, tags: ['咸', '油'], art: 'rice' },
+    { id: 'd15', canteenId: 'c2', name: '酸菜鱼', price: 18, tags: ['辣', '咸'], art: 'fish' },
+    { id: 'd16', canteenId: 'c2', name: '鸡公煲', price: 18, tags: ['咸', '油'], art: 'wok' },
+    { id: 'd17', canteenId: 'c2', name: '地锅鸡', price: 22, tags: ['辣', '咸'], art: 'wok' },
+    { id: 'd18', canteenId: 'c2', name: '香辣烤鱼', price: 25, tags: ['辣', '油'], art: 'fish' },
+    { id: 'd19', canteenId: 'c2', name: '鸭血粉丝汤', price: 12, tags: ['咸', '清淡'], art: 'soup' },
+    { id: 'd20', canteenId: 'c2', name: '山东杂粮煎饼', price: 8, tags: ['咸'], art: 'pancake' },
+    { id: 'd21', canteenId: 'c3', name: '猪肚鸡', price: 18, tags: ['咸', '清淡'], art: 'soup' },
+    { id: 'd22', canteenId: 'c3', name: '阿明生煎', price: 12, tags: ['咸', '油'], art: 'dumpling' },
+    { id: 'd23', canteenId: 'c3', name: '石锅拌饭', price: 14, tags: ['辣', '油'], art: 'rice' },
+    { id: 'd24', canteenId: 'c3', name: '热卤拌饭', price: 14, tags: ['咸', '油'], art: 'rice' },
+    { id: 'd25', canteenId: 'c3', name: '香辣鸡腿堡', price: 20, tags: ['咸', '油'], art: 'skewer' },
+    { id: 'd26', canteenId: 'c3', name: '喜茶多肉葡萄', price: 22, tags: ['甜'], art: 'milk' },
+    { id: 'd27', canteenId: 'c4', name: '新疆大盘鸡', price: 20, tags: ['辣', '咸'], art: 'wok' },
+    { id: 'd28', canteenId: 'c4', name: '孜然羊肉', price: 22, tags: ['辣', '咸'], art: 'wok' },
+    { id: 'd29', canteenId: 'c4', name: '兰州拉面', price: 12, tags: ['咸', '清淡'], art: 'noodle' },
+    { id: 'd30', canteenId: 'c4', name: '手抓羊排', price: 25, tags: ['咸', '油'], art: 'skewer' },
+    { id: 'd31', canteenId: 'c5', name: '小笼包', price: 10, tags: ['咸', '油'], art: 'dumpling' },
+    { id: 'd32', canteenId: 'c5', name: '麻辣香锅', price: 16, tags: ['辣', '油'], art: 'wok' },
+    { id: 'd33', canteenId: 'c5', name: '启秀鸭血粉丝', price: 12, tags: ['咸', '清淡'], art: 'soup' },
+    { id: 'd34', canteenId: 'c5', name: '煎饼果子', price: 8, tags: ['咸'], art: 'pancake' },
+    { id: 'd35', canteenId: 'c6', name: '基本大伙', price: 10, tags: ['咸', '清淡'], art: 'rice' },
+    { id: 'd36', canteenId: 'c6', name: '粉面', price: 12, tags: ['咸'], art: 'noodle' }
   ];
 
   /* ---------------- 示例手账（近 14 天 30 条） ---------------- */
   // [几天前, 菜品, 实付价, 评分, 排队分钟, 备注]
   const SEED_ROWS = [
-    [0, 'd01', 16, 4, 10, '香锅永远的神，宽粉必加，微辣就够'],
-    [0, 'd16', 12, 5, 3, '下午续命，三分糖刚好'],
-    [1, 'd04', 12, 3, 8, '铁板味很足，就是吃完有点油'],
-    [1, 'd18', 9, 4, 2, '柠檬茶解腻，学生卡还能减两块'],
-    [2, 'd05', 12, 5, 5, '汤头清亮，面很筋道，早上第一碗最香'],
-    [2, 'd09', 5, 4, 0, '饭后甜点，银耳羹很糯'],
-    [3, 'd13', 15, 5, 15, '螺蛳粉排队王，这一口酸笋值得'],
-    [3, 'd06', 8, 4, 4, '生煎底脆，小心烫嘴'],
-    [4, 'd02', 15, 4, 6, '黄焖鸡米饭，汁拌饭绝了'],
-    [4, 'd17', 14, 5, 8, '芋泥波波，料多到吸不动'],
-    [5, 'd07', 18, 5, 12, '酸菜鱼两个人分刚好，米饭免费续'],
-    [5, 'd12', 6, 4, 2, '烤包子趁热吃，凉了皮会硬'],
-    [6, 'd08', 15, 4, 7, '石锅拌饭锅巴是灵魂，记得拌开'],
-    [6, 'd15', 12, 3, 10, '炸串夜宵，罪恶但快乐'],
-    [7, 'd03', 13, 4, 5, '番茄牛腩面，下雨天暖胃'],
-    [7, 'd14', 10, 4, 3, '烤冷面加双蛋，甜辣口'],
-    [8, 'd11', 18, 5, 9, '大盘鸡拌面，辣到流泪但停不下来'],
-    [8, 'd16', 12, 4, 2, '杨枝甘露里真的有芒果块'],
-    [9, 'd01', 16, 4, 11, '又吃香锅了，这周第三次'],
-    [9, 'd06', 8, 3, 3, '生煎今天有点凉，阿姨说下次给换'],
-    [10, 'd10', 16, 4, 6, '手抓饭油润，胡萝卜是甜的'],
-    [10, 'd18', 9, 4, 1, '柠檬茶，续命水'],
-    [11, 'd05', 12, 5, 5, '牛肉面稳定发挥，加辣更香'],
-    [11, 'd09', 5, 4, 0, '银耳羹，甜度刚好'],
-    [12, 'd13', 15, 4, 14, '螺蛳粉，宿舍已沦陷'],
-    [12, 'd12', 6, 5, 2, '烤包子，两块钱一个的快乐'],
-    [13, 'd07', 18, 4, 12, '酸菜鱼，室友聚餐'],
-    [13, 'd15', 12, 3, 9, '炸串，十块钱吃到撑'],
-    [13, 'd16', 12, 5, 2, '杨枝甘露收尾，今日圆满'],
-    [13, 'd02', 15, 4, 6, '黄焖鸡米饭，宿舍四人同款']
+    [0, 'd05', 15, 4, 10, '陈超凡麻辣烫，四勺麻油两勺麻酱，学生标配'],
+    [0, 'd26', 22, 5, 6, '喜茶多肉葡萄，下午续命'],
+    [0, 'd03', 10, 4, 3, '鲜肉馄饨配隔壁馅饼，小份也够'],
+    [1, 'd12', 14, 3, 8, '烤盘饭铁板味足，就是吃完有点油'],
+    [1, 'd11', 6, 4, 2, '脆皮年糕，孜然味最稳'],
+    [2, 'd02', 15, 5, 5, '生烫牛肉米线，牛肉现烫，汤清味鲜'],
+    [2, 'd10', 12, 4, 0, '水果捞加椰奶，饭后刚刚好'],
+    [2, 'd30', 25, 5, 9, '手抓羊排，红石榴的，聚餐必点'],
+    [3, 'd09', 12, 5, 15, '螺蛳粉加炸蛋，一食堂二楼排队王'],
+    [3, 'd22', 12, 4, 4, '阿明生煎底脆汁多，小心烫嘴'],
+    [4, 'd08', 13, 4, 6, '黄焖鸡加金针菇，汁拌饭绝了'],
+    [4, 'd14', 15, 5, 8, '瓦香鸡米饭，二食堂排队也值'],
+    [5, 'd15', 18, 5, 12, '酸菜鱼两个人分刚好，米饭免费续'],
+    [5, 'd13', 10, 4, 2, '招牌小笼包，皮薄汤多'],
+    [6, 'd23', 14, 4, 7, '石锅拌饭锅巴是灵魂，记得拌开'],
+    [6, 'd25', 20, 3, 5, '香辣鸡腿堡，赶时间的选择'],
+    [7, 'd06', 12, 4, 5, '手擀面碗比脸大，汤头爽口'],
+    [7, 'd20', 8, 4, 3, '山东杂粮煎饼，加蛋加肠'],
+    [8, 'd27', 20, 5, 9, '新疆大盘鸡，红石榴的，辣得过瘾'],
+    [8, 'd26', 22, 4, 2, '多肉葡萄，少冰三分糖'],
+    [9, 'd01', 6, 4, 11, '鱼香肉丝面，6 元起，月底救星'],
+    [9, 'd31', 10, 4, 3, '启秀小笼包，早上第一笼最香'],
+    [10, 'd17', 22, 4, 6, '地锅鸡，宿舍四人拼一锅'],
+    [10, 'd19', 12, 4, 1, '鸭血粉丝汤，南京口味'],
+    [11, 'd04', 10, 4, 5, '重庆小面，辣度可调，加辣更香'],
+    [11, 'd35', 10, 3, 2, '启东基本大伙，便宜管饱'],
+    [12, 'd16', 18, 4, 8, '鸡公煲，汤汁拌饭能吃两碗'],
+    [12, 'd29', 12, 5, 2, '兰州拉面，红石榴窗口，清汤牛肉香'],
+    [13, 'd21', 18, 4, 10, '猪肚鸡，三食堂一楼，冬天暖胃'],
+    [13, 'd34', 8, 3, 3, '煎饼果子，启秀的固定早餐']
   ];
 
   /* ---------------- 社区帖子 ---------------- */
   const POSTS = [
-    { id: 'p01', author: '王同学', avatar: '王', dishId: 'd01', rating: 5, price: 16, note: '香锅必须加宽粉和午餐肉，窗口阿姨已经记住我了。', likes: 128, comments: 23, time: '12 分钟前', canteenId: 'c1' },
-    { id: 'p02', author: '陈饭团', avatar: '陈', dishId: 'd13', rating: 5, price: 15, note: '排队 15 分钟，但这一口酸笋值得。南门空气都是螺蛳粉味。', likes: 96, comments: 18, time: '28 分钟前', canteenId: 'c5' },
-    { id: 'p03', author: '阿哲', avatar: '哲', dishId: 'd05', rating: 4, price: 12, note: '二食堂牛肉面，汤清面劲，建议八点前到，晚了好位置全没。', likes: 74, comments: 9, time: '1 小时前', canteenId: 'c2' },
-    { id: 'p04', author: '小满', avatar: '满', dishId: 'd17', rating: 5, price: 14, note: '芋泥波波少冰三分糖，快乐水实锤。北门这家排队也值。', likes: 210, comments: 31, time: '2 小时前', canteenId: 'c6' },
-    { id: 'p05', author: '南区干饭王', avatar: '南', dishId: 'd15', rating: 4, price: 12, note: '南门炸串十块钱吃到撑，夜宵人集合，别穿白衣服去。', likes: 188, comments: 26, time: '3 小时前', canteenId: 'c5' },
-    { id: 'p06', author: '李不饿', avatar: '李', dishId: 'd07', rating: 5, price: 18, note: '三食堂酸菜鱼，两个人 36 块，米饭免费续，性价比之王。', likes: 143, comments: 12, time: '4 小时前', canteenId: 'c3' },
-    { id: 'p07', author: '周周', avatar: '周', dishId: 'd12', rating: 5, price: 6, note: '清真餐厅烤包子，两块钱一个，趁热吃，皮脆得掉渣。', likes: 67, comments: 5, time: '5 小时前', canteenId: 'c4' },
-    { id: 'p08', author: '干饭猫', avatar: '猫', dishId: 'd08', rating: 4, price: 15, note: '石锅拌饭锅巴是灵魂，记得拌开再吃，不然底下全糊。', likes: 52, comments: 6, time: '6 小时前', canteenId: 'c3' },
-    { id: 'p09', author: '徐同学', avatar: '徐', dishId: 'd14', rating: 4, price: 10, note: '烤冷面加双蛋加肠，甜辣口，晚自习前的固定节目。', likes: 41, comments: 3, time: '8 小时前', canteenId: 'c5' },
-    { id: 'p10', author: '杨梅', avatar: '杨', dishId: 'd16', rating: 5, price: 12, note: '杨枝甘露里真的有芒果块，不是香精味，感动。', likes: 89, comments: 7, time: '昨天', canteenId: 'c6' },
-    { id: 'p11', author: '宿舍长', avatar: '舍', dishId: 'd02', rating: 4, price: 15, note: '黄焖鸡米饭，宿舍四人同款，汤汁拌饭能多吃一碗。', likes: 33, comments: 4, time: '昨天', canteenId: 'c1' },
-    { id: 'p12', author: '夜宵协会', avatar: '夜', dishId: 'd11', rating: 5, price: 18, note: '大盘鸡拌面，辣到流泪但停不下来，建议配一瓶冰水。', likes: 156, comments: 22, time: '昨天', canteenId: 'c4' }
+    { id: 'p01', author: '王同学', avatar: '王', dishId: 'd05', rating: 5, price: 15, note: '陈超凡麻辣烫，四勺麻油两勺麻酱，窗口阿姨都认识我了。', likes: 128, comments: 23, time: '12 分钟前', canteenId: 'c1' },
+    { id: 'p02', author: '陈饭团', avatar: '陈', dishId: 'd09', rating: 5, price: 12, note: '螺蛳粉加炸蛋，一食堂二楼排队 15 分钟也值。', likes: 96, comments: 18, time: '28 分钟前', canteenId: 'c1' },
+    { id: 'p03', author: '阿哲', avatar: '哲', dishId: 'd06', rating: 4, price: 12, note: '手擀面碗比脸大，汤头爽口，建议错峰来。', likes: 74, comments: 9, time: '1 小时前', canteenId: 'c1' },
+    { id: 'p04', author: '小满', avatar: '满', dishId: 'd26', rating: 5, price: 22, note: '喜茶多肉葡萄少冰三分糖，三食堂打卡标配。', likes: 210, comments: 31, time: '2 小时前', canteenId: 'c3' },
+    { id: 'p05', author: '南区干饭王', avatar: '南', dishId: 'd17', rating: 4, price: 22, note: '二食堂地锅鸡，宿舍四个人拼一锅，饼蘸汤绝了。', likes: 188, comments: 26, time: '3 小时前', canteenId: 'c2' },
+    { id: 'p06', author: '李不饿', avatar: '李', dishId: 'd15', rating: 5, price: 18, note: '二食堂酸菜鱼，两个人 36 块，米饭免费续。', likes: 143, comments: 12, time: '4 小时前', canteenId: 'c2' },
+    { id: 'p07', author: '周周', avatar: '周', dishId: 'd27', rating: 5, price: 20, note: '红石榴餐厅新疆大盘鸡，土豆软糯，辣得过瘾。', likes: 67, comments: 5, time: '5 小时前', canteenId: 'c4' },
+    { id: 'p08', author: '干饭猫', avatar: '猫', dishId: 'd23', rating: 4, price: 14, note: '三食堂石锅拌饭，锅巴是灵魂，记得拌开。', likes: 52, comments: 6, time: '6 小时前', canteenId: 'c3' },
+    { id: 'p09', author: '徐同学', avatar: '徐', dishId: 'd20', rating: 4, price: 8, note: '二食堂山东杂粮煎饼，加蛋加肠，晚自习前的固定节目。', likes: 41, comments: 3, time: '8 小时前', canteenId: 'c2' },
+    { id: 'p10', author: '杨梅', avatar: '杨', dishId: 'd10', rating: 5, price: 12, note: '一食堂二楼水果捞，酸奶椰奶都能加，饭后解腻。', likes: 89, comments: 7, time: '昨天', canteenId: 'c1' },
+    { id: 'p11', author: '宿舍长', avatar: '舍', dishId: 'd14', rating: 4, price: 15, note: '瓦香鸡米饭，二食堂排队王，年糕鸡也好吃。', likes: 33, comments: 4, time: '昨天', canteenId: 'c2' },
+    { id: 'p12', author: '夜宵协会', avatar: '夜', dishId: 'd22', rating: 5, price: 12, note: '阿明生煎，底脆汁多，三食堂二楼夜宵首选。', likes: 156, comments: 22, time: '昨天', canteenId: 'c3' }
   ];
 
   const USER = { name: '小卢', avatar: '卢', title: '干饭一级选手', no: '114514' };
@@ -401,6 +416,108 @@
     return readRecords();
   }
 
+  function removeRecord(id) {
+    const list = readRecords().filter(function (r) {
+      return r.id !== id;
+    });
+    writeRecords(list);
+    return list;
+  }
+
+  /* ---------------- 社区：用户自己发布的帖子 ---------------- */
+  const POSTS_KEY = 'tdgf.posts.v1';
+  let postMemory = null;
+
+  function readUserPosts() {
+    if (!global.localStorage) {
+      return postMemory ? postMemory.slice() : [];
+    }
+    try {
+      const raw = global.localStorage.getItem(POSTS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          postMemory = arr;
+          return arr.slice();
+        }
+      }
+      return postMemory ? postMemory.slice() : [];
+    } catch (e) {
+      return postMemory ? postMemory.slice() : [];
+    }
+  }
+
+  function writeUserPosts(list) {
+    postMemory = list.slice();
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(POSTS_KEY, JSON.stringify(list));
+      }
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function hasRecordPost(recordId) {
+    return readUserPosts().some(function (p) {
+      return p.recordId === recordId;
+    });
+  }
+
+  function addPostFromRecord(rec) {
+    if (!rec) return null;
+    const posts = readUserPosts();
+    const existing = posts.filter(function (p) {
+      return p.recordId === rec.id;
+    })[0];
+    if (existing) return existing;
+
+    const dish = dishOf(rec.dishId);
+    const ts = new Date();
+    const post = {
+      id: 'up-' + Date.now(),
+      author: USER.name,
+      avatar: USER.avatar,
+      authorId: 'me',
+      mine: true,
+      dishId: rec.dishId || null,
+      dishName: rec.dishName || (dish ? dish.name : '一餐'),
+      art: rec.art || (dish ? dish.art : 'rice'),
+      rating: rec.rating,
+      price: rec.price,
+      note: rec.note || '这一餐，值得记一笔。',
+      likes: 0,
+      comments: 0,
+      time: fmtStamp(ts.toISOString()),
+      ts: ts.toISOString(),
+      canteenId: rec.canteenId,
+      recordId: rec.id
+    };
+    posts.unshift(post);
+    writeUserPosts(posts);
+    return post;
+  }
+
+  function removeUserPost(id) {
+    const posts = readUserPosts().filter(function (p) {
+      return p.id !== id;
+    });
+    writeUserPosts(posts);
+    return posts;
+  }
+
+  const PostStore = {
+    all: function () {
+      return readUserPosts().concat(POSTS);
+    },
+    isMine: function (p) {
+      return !!(p && (p.mine === true || p.authorId === 'me'));
+    },
+    hasRecord: hasRecordPost,
+    addFromRecord: addPostFromRecord,
+    remove: removeUserPost
+  };
+
   /* ---------------- 统计 ---------------- */
   function sum(list, fn) {
     return list.reduce(function (acc, item) {
@@ -425,10 +542,10 @@
     });
 
     const weekSpend = sum(week, function (r) {
-      return r.price;
+      return Number(r.price) || 0;
     });
     const prevSpend = sum(prev, function (r) {
-      return r.price;
+      return Number(r.price) || 0;
     });
     const delta = prevSpend ? Math.round(((weekSpend - prevSpend) / prevSpend) * 100) : null;
 
@@ -455,7 +572,7 @@
     week.forEach(function (r) {
       const k = dayKey(new Date(r.ts));
       for (let i = 0; i < trend.length; i++) {
-        if (trend[i].key === k) trend[i].value += r.price;
+        if (trend[i].key === k) trend[i].value += Number(r.price) || 0;
       }
     });
 
@@ -484,7 +601,7 @@
       const g = groups[r.canteenId];
       g.n++;
       g.rating += r.rating;
-      g.spend += r.price;
+      g.spend += Number(r.price) || 0;
     });
     let rank = Object.keys(groups).map(function (id) {
       const g = groups[id];
@@ -536,7 +653,8 @@
   /* ---------------- 社区衍生 ---------------- */
   function hotDishes() {
     const map = {};
-    POSTS.forEach(function (p) {
+    PostStore.all().forEach(function (p) {
+      if (!p.dishId) return;
       if (!map[p.dishId]) map[p.dishId] = { dishId: p.dishId, count: 0, likes: 0 };
       map[p.dishId].count++;
       map[p.dishId].likes += p.likes;
@@ -560,7 +678,7 @@
 
   function activeUsers() {
     const map = {};
-    POSTS.forEach(function (p) {
+    PostStore.all().forEach(function (p) {
       if (!map[p.author]) map[p.author] = { author: p.author, avatar: p.avatar, posts: 0, likes: 0 };
       map[p.author].posts++;
       map[p.author].likes += p.likes;
@@ -593,7 +711,7 @@
       todayDelta: 8.4,
       activeUsers: 3206,
       avgPrice: 13.6,
-      canteenCount: 7
+      canteenCount: 6
     },
     trend: buildSchoolTrend(),
     taste: [
@@ -604,13 +722,12 @@
       { label: '清淡', value: 0.58, pct: 20 }
     ],
     canteens: [
-      { name: '二食堂', checkins: 4260, rating: 4.4, price: 12 },
-      { name: '南门小吃街', checkins: 3560, rating: 4.5, price: 18 },
-      { name: '一食堂', checkins: 3120, rating: 4.6, price: 13 },
-      { name: '北门奶茶街', checkins: 2740, rating: 4.3, price: 11 },
-      { name: '三食堂', checkins: 2380, rating: 4.7, price: 16 },
-      { name: '清真餐厅', checkins: 1180, rating: 4.8, price: 15 },
-      { name: '教工餐厅', checkins: 860, rating: 4.2, price: 20 }
+      { name: '一食堂', checkins: 4260, rating: 4.6, price: 12 },
+      { name: '二食堂', checkins: 3980, rating: 4.5, price: 15 },
+      { name: '三食堂', checkins: 3120, rating: 4.7, price: 16 },
+      { name: '红石榴餐厅', checkins: 1680, rating: 4.8, price: 20 },
+      { name: '启秀食堂', checkins: 960, rating: 4.4, price: 14 },
+      { name: '启东食堂', checkins: 640, rating: 4.2, price: 12 }
     ],
     heat: {
       days: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
@@ -661,10 +778,41 @@
       });
   }
 
+  /* ---------------- 用户设置（双端共用） ---------------- */
+  const SETTINGS_KEY = 'tdgf.settings.v1';
+
+  function readSettings() {
+    const base = { notify: true, openCheckin: true };
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return base;
+      const saved = JSON.parse(raw);
+      return {
+        notify: saved.notify !== false,
+        openCheckin: saved.openCheckin !== false
+      };
+    } catch (e) {
+      return base;
+    }
+  }
+
+  function saveSettings(patch) {
+    const next = Object.assign(readSettings(), patch);
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      }
+    } catch (e) {}
+    return next;
+  }
+
+  const Settings = { get: readSettings, set: saveSettings };
+
   global.TDGF = {
     CANTEENS: CANTEENS,
     DISHES: DISHES,
     POSTS: POSTS,
+    PostStore: PostStore,
     USER: USER,
     foodArt: foodArt,
     canteenOf: canteenOf,
@@ -677,12 +825,14 @@
       read: readRecords,
       write: writeRecords,
       add: addRecord,
+      remove: removeRecord,
       reset: resetRecords
     },
     computeStats: computeStats,
     hotDishes: hotDishes,
     activeUsers: activeUsers,
     SchoolStats: SchoolStats,
-    schoolRankRows: schoolRankRows
+    schoolRankRows: schoolRankRows,
+    Settings: Settings
   };
 })(window);
